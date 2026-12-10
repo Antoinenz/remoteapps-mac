@@ -1,7 +1,7 @@
-# Pstsc: RemoteApp diagnostics. Run on the remote PC in an administrator PowerShell:
+# remoteapps: RemoteApp diagnostics. Run on the remote PC in an administrator PowerShell:
 #   powershell -ExecutionPolicy Bypass -File diagnose.ps1
-# Writes pstsc-diagnose.txt to the Pstsc shared folder (\\tsclient\pstsc) when connected
-# through Pstsc desktop mode, otherwise to this PC's desktop. Nothing is sent anywhere.
+# Writes pstsc-diagnose.txt to the remoteapps shared folder (\\tsclient\pstsc) when connected
+# through remoteapps desktop mode, otherwise to this PC's desktop. Nothing is sent anywhere.
 $ErrorActionPreference = 'SilentlyContinue'
 $out = New-Object Collections.Generic.List[string]
 function Section($title) { $out.Add(''); $out.Add("===== $title =====") }
