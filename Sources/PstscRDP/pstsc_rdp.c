@@ -1252,6 +1252,15 @@ bool pstsc_client_start(PstscClient* client, const PstscConnectOptions* options)
 	/* Windows 11 resets RemoteApp sessions shortly after logon without the graphics pipeline. */
 	if (ok)
 		ok = freerdp_settings_set_bool(context->settings, FreeRDP_SupportGraphicsPipeline, TRUE);
+	/* H.264: Windows detects video and other fast-changing regions and streams them as AVC
+	 * (AVC444 keeps text sharp). Without it, video arrives as a series of still pictures. */
+	if (ok)
+	{
+		const BOOL avc = options->smoothVideo ? TRUE : FALSE;
+		ok = freerdp_settings_set_bool(context->settings, FreeRDP_GfxH264, avc) &&
+		     freerdp_settings_set_bool(context->settings, FreeRDP_GfxAVC444, avc) &&
+		     freerdp_settings_set_bool(context->settings, FreeRDP_GfxAVC444v2, avc);
+	}
 	/* Retina: tell the server to run the session at 200% DPI, so windows arrive with twice the
 	 * pixels and text stays sharp on the Mac. */
 	if (ok && options->displayScale > 1)

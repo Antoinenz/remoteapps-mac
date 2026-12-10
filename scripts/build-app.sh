@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 # Every interface string must have its translations before anything is built.
 python3 scripts/check-localization.py
 deps="build/deps/freerdp"
-[ -f "$deps/lib/libfreerdp3.3.dylib" ] || scripts/build-freerdp.sh
+[ -f "$deps/lib/libfreerdp3.3.dylib" ] && [ -f "$deps/lib/libopenh264.8.dylib" ] || scripts/build-freerdp.sh
 swift build -c release
 bin="$(swift build -c release --show-bin-path)"
 
@@ -23,7 +23,7 @@ cp "$bin/PstscAgent" "$bin/PstscDockProxy" "$app/Contents/MacOS/"
 frameworks="$app/Contents/Frameworks"
 mkdir -p "$frameworks"
 # Each name is the install name the binaries link against; cp -L follows the versioned symlink.
-for dst in libfreerdp3.3.dylib libfreerdp-client3.3.dylib libwinpr3.3.dylib libssl.3.dylib libcrypto.3.dylib; do
+for dst in libfreerdp3.3.dylib libfreerdp-client3.3.dylib libwinpr3.3.dylib libssl.3.dylib libcrypto.3.dylib libopenh264.8.dylib; do
     cp -L "$deps/lib/$dst" "$frameworks/$dst"
     chmod u+w "$frameworks/$dst"
     install_name_tool -id "@rpath/$dst" "$frameworks/$dst" 2>/dev/null
@@ -32,6 +32,7 @@ done
 install_name_tool -delete_rpath "$PWD/$deps/lib" "$app/Contents/MacOS/PstscAgent"
 cp "$deps/../FreeRDP-"*/LICENSE "$app/Contents/Resources/LICENSE-FreeRDP.txt"
 cp "$deps/../openssl-"*/LICENSE.txt "$app/Contents/Resources/LICENSE-OpenSSL.txt"
+cp "$deps/../openh264-"*/LICENSE "$app/Contents/Resources/LICENSE-OpenH264.txt"
 # The first-run guide reveals this in Finder so it can be copied to the Windows PC.
 cp remote/enable-remoteapp.reg "$app/Contents/Resources/"
 # Interface translations: one <language>.lproj/Localizable.strings per language.

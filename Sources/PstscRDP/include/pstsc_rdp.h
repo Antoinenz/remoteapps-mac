@@ -128,6 +128,9 @@ typedef struct
 	 * desktopWidth/Height must be the size of their bounding box. */
 	const PstscMonitor* monitors;
 	uint32_t monitorCount;
+	/* Offer H.264 (AVC420/AVC444) to the server: it then sends video and fast-changing areas as
+	 * a video stream, which is far smoother than still-picture codecs. */
+	bool smoothVideo;
 } PstscConnectOptions;
 
 typedef enum

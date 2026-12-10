@@ -1,8 +1,9 @@
 #!/bin/bash
-# Builds FreeRDP 3 and OpenSSL 3 for bundling inside remoteapps.app: only what it uses, without
-# FFmpeg (Homebrew's FreeRDP pulls in GPL codecs such as x264/x265 that can't ship in an MIT app),
-# and for macOS 14+ (Homebrew bottles only load on the macOS they were built for).
-# Result: build/deps/freerdp (FreeRDP + OpenSSL headers and dylibs). Needs: brew install cmake ninja
+# Builds FreeRDP 3, OpenSSL 3 and OpenH264 for bundling inside remoteapps.app: only what it uses,
+# without FFmpeg (Homebrew's FreeRDP pulls in GPL codecs such as x264/x265 that can't ship in an
+# MIT app), and for macOS 14+ (Homebrew bottles only load on the macOS they were built for).
+# OpenH264 (BSD) decodes the H.264 video stream Windows sends for video and animation.
+# Result: build/deps/freerdp (headers and dylibs). Needs: brew install cmake ninja
 # Usage: scripts/build-freerdp.sh
 set -euo pipefail
 
@@ -11,6 +12,8 @@ version="3.32.2"
 sha256="9ccb8357bf0188044a460de775c7ea289ca7d2a2a917eca0f0a7c4dc9c8b08ea"
 ssl_version="3.6.5"
 ssl_sha256="a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98"
+h264_version="2.6.0"
+h264_sha256="558544ad358283a7ab2930d69a9ceddf913f4a51ee9bf1bfb9e377322af81a69"
 deps="$PWD/build/deps"
 # Libraries are configured for a neutral prefix (it gets compiled into them, so a path under the
 # builder's home folder would leak the user name) and staged into build/deps/freerdp.
@@ -19,6 +22,7 @@ stage="$deps/stage"
 prefix="$deps/freerdp"
 src="$deps/FreeRDP-$version"
 ssl_src="$deps/openssl-$ssl_version"
+h264_src="$deps/openh264-$h264_version"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
 # fetch <url> <sha256> <file>: download once and verify.
@@ -47,6 +51,20 @@ if [ ! -f "$prefix/lib/libcrypto.3.dylib" ]; then
 fi
 openssl="$prefix"
 
+if [ ! -d "$h264_src" ]; then
+    fetch "https://github.com/cisco/openh264/archive/refs/tags/v$h264_version.tar.gz" \
+        "$h264_sha256" "$deps/openh264-$h264_version.tar.gz"
+    tar -xzf "$deps/openh264-$h264_version.tar.gz" -C "$deps"
+fi
+if [ ! -f "$prefix/lib/libopenh264.8.dylib" ]; then
+    (cd "$h264_src" && make -j"$(sysctl -n hw.ncpu)" OS=darwin ARCH=arm64 PREFIX="$neutral" libopenh264.dylib) >/dev/null
+    mkdir -p "$prefix/lib" "$prefix/include/wels"
+    cp -L "$h264_src/libopenh264.8.dylib" "$prefix/lib/libopenh264.8.dylib"
+    ln -sfn libopenh264.8.dylib "$prefix/lib/libopenh264.dylib"
+    install_name_tool -id "@rpath/libopenh264.8.dylib" "$prefix/lib/libopenh264.8.dylib"
+    cp "$h264_src"/codec/api/wels/*.h "$prefix/include/wels/"
+fi
+
 if [ ! -d "$src" ]; then
     fetch "https://github.com/FreeRDP/FreeRDP/archive/refs/tags/$version.tar.gz" "$sha256" "$deps/freerdp-$version.tar.gz"
     tar -xzf "$deps/freerdp-$version.tar.gz" -C "$deps"
@@ -63,7 +81,9 @@ cmake -S "$src" -B "$deps/freerdp-build" -G Ninja \
     -DWITH_CLIENT_MAC=OFF -DWITH_CLIENT_SDL=OFF -DWITH_X11=OFF -DWITH_WAYLAND=OFF \
     -DWITH_SERVER=OFF -DWITH_PROXY=OFF -DWITH_SHADOW=OFF -DWITH_SAMPLE=OFF -DWITH_MANPAGES=OFF \
     -DWITH_FFMPEG=OFF -DWITH_DSP_FFMPEG=OFF -DWITH_SWSCALE=OFF -DWITH_VIDEO_FFMPEG=OFF \
-    -DWITH_OPENH264=OFF -DWITH_FAAC=OFF -DWITH_FAAD2=OFF -DWITH_GSM=OFF -DWITH_LAME=OFF \
+    -DWITH_OPENH264=ON -DWITH_OPENH264_LOADING=OFF -DOPENH264_ROOT="$prefix" \
+    -DOPENH264_INCLUDE_DIR="$prefix/include" -DOPENH264_LIBRARY="$prefix/lib/libopenh264.8.dylib" \
+    -DWITH_FAAC=OFF -DWITH_FAAD2=OFF -DWITH_GSM=OFF -DWITH_LAME=OFF \
     -DWITH_SOXR=OFF -DWITH_FDK_AAC=OFF -DWITH_OPUS=OFF \
     -DWITH_MACAUDIO=ON -DWITH_PULSE=OFF -DWITH_OSS=OFF -DWITH_ALSA=OFF \
     -DWITH_CUPS=OFF -DWITH_PCSC=OFF -DWITH_SMARTCARD_EMULATE=OFF -DWITH_PKCS11=OFF \
