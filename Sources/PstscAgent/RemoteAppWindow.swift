@@ -520,6 +520,9 @@ final class RemoteContentView: NSView, NSTextInputClient {
         surfaceLayer.isHidden = false
         surfaceLayer.isOpaque = !alpha
         surfaceLayer.contentsScale = s
+        // A session at standard resolution on a Retina screen is stretched: smooth it rather
+        // than doubling pixels.
+        surfaceLayer.magnificationFilter = s < (window?.backingScaleFactor ?? s) ? .linear : .nearest
         surfaceLayer.frame = CGRect(x: 0, y: bounds.height - size.height, width: size.width, height: size.height)
         surfaceLayer.contents = target
         CATransaction.commit()

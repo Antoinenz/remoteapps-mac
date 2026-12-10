@@ -3059,6 +3059,29 @@
         }
       }
     },
+    "Resolution:": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解像度:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해상도:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分辨率："
+          }
+        }
+      }
+    },
     "Restart Now": {
       "extractionState": "manual",
       "localizations": {
@@ -3604,6 +3627,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "与远程电脑共享 Mac 个人文件夹（「Mac」驱动器）"
+          }
+        }
+      }
+    },
+    "Sharp text on Retina displays": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retina ディスプレイで文字をくっきり表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retina 디스플레이에서 선명한 텍스트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Retina 显示屏上显示清晰文字"
           }
         }
       }
@@ -4589,6 +4635,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Windows 开始菜单"
+          }
+        }
+      }
+    },
+    "Windows draws at the full Retina resolution. Turned off, it sends a quarter of the pixels: text is softer, but scrolling and video need much less work on both computers. Applies from the next connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows は Retina の解像度で描画します。オフにすると送られるピクセルが4分の1になり、文字は少しぼやけますが、スクロールや動画の処理が両方のコンピュータで大幅に軽くなります。次回の接続から適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows가 Retina 해상도로 그립니다. 끄면 픽셀의 4분의 1만 보내므로 글자는 조금 흐려지지만, 스크롤과 동영상 처리가 두 컴퓨터 모두에서 훨씬 가벼워집니다. 다음 연결부터 적용됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows 以完整的 Retina 分辨率绘制。关闭后只发送四分之一的像素：文字会稍模糊，但两台电脑处理滚动和视频的负担会小得多。从下次连接起生效。"
           }
         }
       }

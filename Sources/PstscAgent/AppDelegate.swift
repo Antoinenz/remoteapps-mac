@@ -639,7 +639,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         case .apps:
             // The remote desktop mirrors the primary screen; windows may maximize into its visible part.
             // Retina: run the session at 2x pixels so text is sharp, and map back to points on screen.
-            let scale = screen.backingScaleFactor
+            // Standard resolution sends a quarter of the pixels: blurrier, but faster.
+            let sharp = UserDefaults.standard.bool(forKey: SettingsWindowController.Key.sharpText)
+            let scale = sharp ? screen.backingScaleFactor : 1
             DisplayScale.value = scale
             DisplayScale.primaryFrame = screen.frame
             sessionDisplayLayout = DisplayScale.currentLayout()

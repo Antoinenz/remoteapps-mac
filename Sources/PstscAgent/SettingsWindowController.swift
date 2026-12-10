@@ -7,18 +7,20 @@ final class SettingsWindowController: NSWindowController {
 
     private let resizePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let videoBox = NSButton(checkboxWithTitle: L("Smooth video (H.264)"), target: nil, action: nil)
+    private let sharpBox = NSButton(checkboxWithTitle: L("Sharp text on Retina displays"), target: nil, action: nil)
     private let statsBox = NSButton(checkboxWithTitle: L("Record performance details in the log"), target: nil, action: nil)
 
     enum Key {
         static let smoothVideo = "smoothVideo"
+        static let sharpText = "sharpText"
     }
 
     static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [Key.smoothVideo: true])
+        UserDefaults.standard.register(defaults: [Key.smoothVideo: true, Key.sharpText: true])
     }
 
     init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 380),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = L("Settings")
         super.init(window: window)
@@ -32,6 +34,8 @@ final class SettingsWindowController: NSWindowController {
 
         videoBox.target = self
         videoBox.action = #selector(videoChanged)
+        sharpBox.target = self
+        sharpBox.action = #selector(sharpChanged)
         statsBox.target = self
         statsBox.action = #selector(statsChanged)
 
@@ -41,6 +45,8 @@ final class SettingsWindowController: NSWindowController {
             [label(L("Video:")), videoBox],
             [NSGridCell.emptyContentView, note(L("Windows sends video and animation as an H.264 stream instead of still pictures. Turn this off if video looks wrong. Applies from the next connection."))],
             [NSGridCell.emptyContentView, note(L("Windows sends at most 30 frames a second unless smooth-video.reg (in the remote folder of the repository) is imported on the PC."))],
+            [label(L("Resolution:")), sharpBox],
+            [NSGridCell.emptyContentView, note(L("Windows draws at the full Retina resolution. Turned off, it sends a quarter of the pixels: text is softer, but scrolling and video need much less work on both computers. Applies from the next connection."))],
             [label(L("Troubleshooting:")), statsBox],
             [NSGridCell.emptyContentView, note(L("Every 5 seconds, writes frame times, network round trip and delay to the log, to find out where lag comes from. Save Diagnostics… collects the log."))],
         ])
@@ -50,6 +56,7 @@ final class SettingsWindowController: NSWindowController {
         grid.columnSpacing = 10
         grid.row(at: 2).topPadding = 14
         grid.row(at: 5).topPadding = 14
+        grid.row(at: 7).topPadding = 14
         grid.translatesAutoresizingMaskIntoConstraints = false
 
         let content = NSView()
@@ -77,6 +84,7 @@ final class SettingsWindowController: NSWindowController {
         let defaults = UserDefaults.standard
         resizePopUp.selectItem(at: ResizeStyle.allCases.firstIndex(of: .current) ?? 0)
         videoBox.state = defaults.bool(forKey: Key.smoothVideo) ? .on : .off
+        sharpBox.state = defaults.bool(forKey: Key.sharpText) ? .on : .off
         statsBox.state = defaults.bool(forKey: PerfStats.defaultsKey) ? .on : .off
     }
 
@@ -94,6 +102,11 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func resizeChanged() {
         UserDefaults.standard.set(resizePopUp.selectedItem?.representedObject as? String, forKey: ResizeStyle.defaultsKey)
+    }
+
+    @objc private func sharpChanged() {
+        UserDefaults.standard.set(sharpBox.state == .on, forKey: Key.sharpText)
+        onConnectionOptionChanged?()
     }
 
     @objc private func statsChanged() {
