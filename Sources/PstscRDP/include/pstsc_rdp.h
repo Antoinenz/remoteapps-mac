@@ -58,11 +58,14 @@ typedef struct
 	                     uint32_t desktopHeight, int32_t x, int32_t y, int32_t width,
 	                     int32_t height);
 	void (*execResult)(void* user, uint16_t result, uint32_t rawResult, const char* program);
-	/* Graphics pipeline (GFX): the server sends each window as its own surface, BGRX32,
-	 * origin at the window's top-left. buffer is only valid during the call. */
+	/* Graphics pipeline (GFX): the server sends each window as its own surface, BGRA32,
+	 * origin at the window's top-left. buffer is only valid during the call.
+	 * hasAlpha: the server created the surface as ARGB, so the alpha byte is real transparency
+	 * (rounded popups, drop shadows); otherwise it is meaningless and the pixels are opaque. */
 	void (*windowSurfaceUpdated)(void* user, uint32_t windowId, const uint8_t* buffer,
 	                             uint32_t stride, uint32_t surfaceWidth, uint32_t surfaceHeight,
-	                             int32_t x, int32_t y, int32_t width, int32_t height);
+	                             int32_t x, int32_t y, int32_t width, int32_t height,
+	                             bool hasAlpha);
 	/* Window icon as BGRA32 (straight alpha), top-down, stride width * 4. */
 	void (*windowIcon)(void* user, uint32_t windowId, uint32_t width, uint32_t height,
 	                   const uint8_t* pixels);

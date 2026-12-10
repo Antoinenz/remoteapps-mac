@@ -142,7 +142,11 @@ final class RemoteAppWindow: NSWindow {
         deferredPaint = nil
         lastPaint = CACurrentMediaTime()
         if let surface = session.surface(for: remoteId) {
-            remoteView.showSurface(surface, crop: info.surfaceCrop, alpha: info.isLayered)
+            // Windows draws its own rounded corners and shadows into ARGB surfaces (Chrome's
+            // bubbles, Windows 11 menus); drawn opaque, that area showed as a black frame.
+            let alpha = info.isLayered || surface.hasAlpha
+            if alpha && hasShadow { hasShadow = false }
+            remoteView.showSurface(surface, crop: info.surfaceCrop, alpha: alpha)
         } else {
             remoteView.show(session.frames.image(of: info.frame))
         }

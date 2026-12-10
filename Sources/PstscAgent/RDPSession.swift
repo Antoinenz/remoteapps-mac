@@ -23,6 +23,7 @@ struct RemoteWindowInfo {
 
     static let showHidden: UInt32 = 0
     static let showMinimized: UInt32 = 2
+    static let showMaximized: UInt32 = 3
 
     private static let wsPopup: UInt32 = 0x8000_0000
     private static let wsCaption: UInt32 = 0x00C0_0000
@@ -118,6 +119,12 @@ final class FrameStore: @unchecked Sendable {
     /// Pixels changed since the last takeDirty(), in this store's own coordinates.
     private var dirtySinceRead: CGRect = .null
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    private var alphaFlag = false
+    /// The pixels carry real alpha (a GFX surface the server created as ARGB).
+    var hasAlpha: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return alphaFlag }
+        set { lock.lock(); alphaFlag = newValue; lock.unlock() }
+    }
 
     deinit { pixels?.deallocate() }
 
@@ -330,12 +337,13 @@ final class RDPSession {
                 session.delegate?.session(session, windowId: windowId, imageName: image, applicationId: appId)
             }
         }
-        callbacks.windowSurfaceUpdated = { user, windowId, buffer, stride, surfaceWidth, surfaceHeight, x, y, width, height in
+        callbacks.windowSurfaceUpdated = { user, windowId, buffer, stride, surfaceWidth, surfaceHeight, x, y, width, height, hasAlpha in
             guard let buffer else { return }
             let session = RDPSession.from(user)
             let dirty = CGRect(x: Int(x), y: Int(y), width: Int(width), height: Int(height))
             PerfStats.shared.recordFrame(bytes: Int(width) * Int(height) * 4)
             guard let store = session.surfaceStore(for: windowId) else { return }
+            store.hasAlpha = hasAlpha
             store.copy(from: buffer, stride: Int(stride), desktopWidth: Int(surfaceWidth),
                        desktopHeight: Int(surfaceHeight), dirty: dirty)
             session.scheduleFlush(windowId: windowId)

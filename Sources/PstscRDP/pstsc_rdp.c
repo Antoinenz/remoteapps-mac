@@ -108,6 +108,11 @@ struct PstscClient
 
 	/* Converted pointer shapes by cache index, for PointerCached. Only touched on the RDP thread. */
 	PstscCursor cursors[PSTSC_CURSOR_CACHE];
+
+	/* GFX surfaces the server created as ARGB (real alpha), one bit per surface id. FreeRDP
+	 * stores every RemoteApp surface as BGRA, so this is the only record of the difference. */
+	uint8_t surfaceAlpha[65536 / 8];
+	pcRdpgfxCreateSurface gfxCreateSurface;
 };
 
 typedef struct
@@ -620,6 +625,24 @@ static void rail_attach(PstscClient* client, RailClientContext* rail)
 	window->NonMonitoredDesktop = on_non_monitored_desktop;
 }
 
+/* GFX: remembers whether the server sends the surface with alpha, then lets FreeRDP create it. */
+static UINT on_create_surface(RdpgfxClientContext* gfx, const RDPGFX_CREATE_SURFACE_PDU* create)
+{
+	rdpGdi* gdi = gfx->custom;
+	PstscClient* client = gdi ? client_from(gdi->context) : NULL;
+	if (client && create)
+	{
+		const uint16_t id = create->surfaceId;
+		if (create->pixelFormat == GFX_PIXEL_FORMAT_ARGB_8888)
+			client->surfaceAlpha[id / 8] |= (uint8_t)(1u << (id % 8));
+		else
+			client->surfaceAlpha[id / 8] &= (uint8_t)~(1u << (id % 8));
+	}
+	if (client && client->gfxCreateSurface)
+		return client->gfxCreateSurface(gfx, create);
+	return CHANNEL_RC_OK;
+}
+
 /* GFX: called for every surface the server mapped to a RemoteApp window. */
 static UINT on_update_window_from_surface(RdpgfxClientContext* gfx, gdiGfxSurface* surface)
 {
@@ -631,9 +654,12 @@ static UINT on_update_window_from_surface(RdpgfxClientContext* gfx, gdiGfxSurfac
 	if (!region16_is_empty(&surface->invalidRegion) && client->cb.windowSurfaceUpdated)
 	{
 		const RECTANGLE_16* r = region16_extents(&surface->invalidRegion);
+		const uint16_t id = surface->surfaceId;
+		const bool hasAlpha = (client->surfaceAlpha[id / 8] >> (id % 8)) & 1;
 		client->cb.windowSurfaceUpdated(client->cb.user, (uint32_t)surface->windowId, surface->data,
 		                                surface->scanline, surface->width, surface->height,
-		                                r->left, r->top, r->right - r->left, r->bottom - r->top);
+		                                r->left, r->top, r->right - r->left, r->bottom - r->top,
+		                                hasAlpha);
 	}
 	region16_clear(&surface->invalidRegion);
 	return CHANNEL_RC_OK;
@@ -770,8 +796,13 @@ static void on_channel_connected(void* context, const ChannelConnectedEventArgs*
 	if (strcmp(e->name, RDPGFX_DVC_CHANNEL_NAME) == 0)
 	{
 		fprintf(stderr, "[pstsc] graphics pipeline connected\n");
-		((RdpgfxClientContext*)e->pInterface)->UpdateWindowFromSurface =
-		    on_update_window_from_surface;
+		RdpgfxClientContext* gfx = (RdpgfxClientContext*)e->pInterface;
+		gfx->UpdateWindowFromSurface = on_update_window_from_surface;
+		if (client && gfx->CreateSurface != on_create_surface)
+		{
+			client->gfxCreateSurface = gfx->CreateSurface;
+			gfx->CreateSurface = on_create_surface;
+		}
 	}
 }
 
