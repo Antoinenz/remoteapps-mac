@@ -18,7 +18,7 @@ window, with its own Dock icon and ⌘Tab entry. No virtual machine, no full-scr
 - A Start menu of the PC's programs, and ⌥Space to search programs and commands
 - Windows cursors, clipboard text both ways, Mac input methods (Chinese, Japanese, Korean)
 - Multiple displays: the Mac's layout is sent to the PC, windows can move between screens
-- Smooth video: H.264 streaming, up to 60 frames a second
+- Smooth video: H.264 streaming decoded by the Mac's video hardware, up to 60 frames a second
 - Live window resizing, or an outline on slow connections
 - Saved PCs, passwords kept in the Mac Keychain, PCs found on the network and on Tailscale
 - Reconnects on its own; the menu bar icon shows the connection
@@ -72,8 +72,8 @@ and **Save Diagnostics…** in the app menu packs them up (no passwords). Report
 remoteapps is a fork of [kkguai](https://github.com/kkguai666/kkguai), which grew out of
 [Pstsc](https://github.com/D-opamin-e/pstsc). Both are MIT licensed; thanks to their authors.
 The RDP work is done by [FreeRDP](https://github.com/FreeRDP/FreeRDP) (Apache 2.0) and
-[OpenSSL](https://www.openssl.org) (Apache 2.0), and video is decoded by
-[OpenH264](https://github.com/cisco/openh264) (BSD).
+[OpenSSL](https://www.openssl.org) (Apache 2.0), and video is decoded with
+Apple's VideoToolbox, falling back to [OpenH264](https://github.com/cisco/openh264) (BSD).
 
 ## License
 
