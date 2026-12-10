@@ -163,7 +163,7 @@ final class RemoteAppWindow: NSWindow {
     // MARK: Coordinate mapping (remote desktop = primary screen, 1 pixel = 1 point)
 
     static var primaryScreenFrame: CGRect {
-        NSScreen.screens.first?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+        DisplayScale.primaryFrame ?? NSScreen.screens.first?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
     /// Moves the window to a Mac frame saved from a previous connection and tells the server,
@@ -180,7 +180,9 @@ final class RemoteAppWindow: NSWindow {
         let bottom = info.origin.y + info.windowSize.height - info.frame.maxY
         let whole = CGRect(x: visible.minX - left, y: visible.minY - top,
                            width: visible.width + left + right, height: visible.height + top + bottom)
-        reportedFrame = (whole, Date().addingTimeInterval(1.5))
+        // update(_:) compares against the server's visible frame, so remember the visible part here;
+        // `whole` (with the invisible borders) never matched, and the window snapped back later.
+        reportedFrame = (visible, Date().addingTimeInterval(1.5))
         session.moveWindow(remoteId, to: whole)
         return true
     }

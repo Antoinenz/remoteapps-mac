@@ -75,6 +75,21 @@ protocol RDPSessionDelegate: AnyObject {
 /// Mac windows and mouse events are points, so mapping goes through this value.
 enum DisplayScale {
     static var value: CGFloat = 1
+    /// The Mac's primary screen frame when the session was set up. Remote coordinates were
+    /// negotiated against it, so mapping keeps using it until the next connection, even if the
+    /// displays change meanwhile (resolution change, monitor plugged in).
+    static var primaryFrame: CGRect?
+
+    /// The Mac's displays as the session sees them. Compared after a display change to tell
+    /// whether the session needs the new layout.
+    struct Layout: Equatable {
+        var frames: [CGRect] = []
+        var scale: CGFloat = 1
+    }
+
+    static func currentLayout() -> Layout {
+        Layout(frames: NSScreen.screens.map(\.frame), scale: NSScreen.screens.first?.backingScaleFactor ?? 1)
+    }
 }
 
 /// The cursor shape the remote side last asked for, shown while the pointer is over remote windows.

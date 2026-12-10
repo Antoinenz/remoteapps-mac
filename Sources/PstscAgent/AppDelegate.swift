@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     /// Set when the user signs out of / shuts down the remote PC from the power menu: no auto-reconnect.
     private var userEndedRemoteSession = false
     private var reconnectWork: DispatchWorkItem?
+    /// The display layout the current session was set up with (see DisplayScale.currentLayout).
+    private var sessionDisplayLayout = DisplayScale.Layout()
+    private var displayChangeWork: DispatchWorkItem?
     /// The last session was already restored; don't open it again.
     private var restoredLastSession = false
     private var connectProgressTimer: Timer?
@@ -148,6 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil,
                                                           queue: .main) { [weak self] _ in
             self?.reconnectAfterWake()
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            self?.displaysChanged()
         }
         if !catalog.apps.isEmpty {
             launchers.sync(apps: catalog.apps)
@@ -631,6 +638,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             // Retina: run the session at 2x pixels so text is sharp, and map back to points on screen.
             let scale = screen.backingScaleFactor
             DisplayScale.value = scale
+            DisplayScale.primaryFrame = screen.frame
+            sessionDisplayLayout = DisplayScale.currentLayout()
             let frame = screen.frame
             let visible = screen.visibleFrame
             let workArea = CGRect(x: (visible.minX - frame.minX) * scale,
@@ -664,6 +673,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             windowManager = manager
         case .desktop:
             DisplayScale.value = screen.backingScaleFactor
+            DisplayScale.primaryFrame = screen.frame
+            sessionDisplayLayout = DisplayScale.currentLayout()
             let size = DesktopWindowController.desktopSize(for: screen)
             options = RDPSession.Options(host: credentials.host, username: credentials.username,
                                          password: credentials.password, desktopSize: size,
@@ -1454,6 +1465,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         if !path.isEmpty {
             session.launch(program: path)
         }
+    }
+
+    /// Displays were added, removed, rearranged or changed resolution. The session's screen layout
+    /// was fixed when it connected, so windows would be mapped to the wrong places: reconnect with
+    /// the new layout once things settle. Windows keeps the session, so programs stay open.
+    private func displaysChanged() {
+        displayChangeWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.ready, self.session != nil,
+                  DisplayScale.currentLayout() != self.sessionDisplayLayout else { return }
+            FileHandle.standardError.write(Data("[pstsc] display layout changed, reconnecting\n".utf8))
+            self.reconnectNow()
+        }
+        displayChangeWork = work
+        // Plugging in a display fires several notifications; only act once they stop.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
 
     @objc private func reconnectNow() {
