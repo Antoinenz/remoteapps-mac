@@ -51,7 +51,9 @@ time, right-click it and choose Open (or run `xattr -dr com.apple.quarantine /Ap
 Then follow the setup in the README. Earlier installs update themselves from the app menu.
 EOF
 
-scripts/build-app.sh --no-install
+# Public builds are signed ad-hoc: a personal certificate would put its owner's name and email
+# in every download. Set REMOTEAPPS_SIGN_ID to sign with a certificate meant for distribution.
+REMOTEAPPS_SIGN_ID="${REMOTEAPPS_SIGN_ID:--}" scripts/build-app.sh --no-install
 build/remoteapps.app/Contents/MacOS/PstscAgent --self-test
 built="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/remoteapps.app/Contents/Info.plist)"
 [ "$built" = "$version" ] || fail "built app says $built, expected $version"
