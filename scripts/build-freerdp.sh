@@ -2,7 +2,8 @@
 # Builds FreeRDP 3, OpenSSL 3 and OpenH264 for bundling inside remoteapps.app: only what it uses,
 # without FFmpeg (Homebrew's FreeRDP pulls in GPL codecs such as x264/x265 that can't ship in an
 # MIT app), and for macOS 14+ (Homebrew bottles only load on the macOS they were built for).
-# OpenH264 (BSD) decodes the H.264 video stream Windows sends for video and animation.
+# H.264 video is decoded by the Mac's hardware (VideoToolbox, third_party/freerdp), with OpenH264
+# (BSD) as the fallback.
 # Result: build/deps/freerdp (headers and dylibs). Needs: brew install cmake ninja
 # Usage: scripts/build-freerdp.sh
 set -euo pipefail
@@ -70,6 +71,14 @@ if [ ! -d "$src" ]; then
     tar -xzf "$deps/freerdp-$version.tar.gz" -C "$deps"
 fi
 
+# Hardware H.264 decoding (VideoToolbox), our own addition to FreeRDP: a decoder file plus a
+# small patch that registers it ahead of OpenH264.
+if [ ! -f "$src/.remoteapps-videotoolbox" ]; then
+    patch -p1 -d "$src" < third_party/freerdp/videotoolbox.patch >/dev/null
+    touch "$src/.remoteapps-videotoolbox"
+fi
+cp third_party/freerdp/h264_videotoolbox.c "$src/libfreerdp/codec/"
+
 cmake -S "$src" -B "$deps/freerdp-build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$neutral" \
@@ -81,7 +90,7 @@ cmake -S "$src" -B "$deps/freerdp-build" -G Ninja \
     -DWITH_CLIENT_MAC=OFF -DWITH_CLIENT_SDL=OFF -DWITH_X11=OFF -DWITH_WAYLAND=OFF \
     -DWITH_SERVER=OFF -DWITH_PROXY=OFF -DWITH_SHADOW=OFF -DWITH_SAMPLE=OFF -DWITH_MANPAGES=OFF \
     -DWITH_FFMPEG=OFF -DWITH_DSP_FFMPEG=OFF -DWITH_SWSCALE=OFF -DWITH_VIDEO_FFMPEG=OFF \
-    -DWITH_OPENH264=ON -DWITH_OPENH264_LOADING=OFF -DOPENH264_ROOT="$prefix" \
+    -DWITH_VIDEOTOOLBOX=ON -DWITH_OPENH264=ON -DWITH_OPENH264_LOADING=OFF -DOPENH264_ROOT="$prefix" \
     -DOPENH264_INCLUDE_DIR="$prefix/include" -DOPENH264_LIBRARY="$prefix/lib/libopenh264.8.dylib" \
     -DWITH_FAAC=OFF -DWITH_FAAD2=OFF -DWITH_GSM=OFF -DWITH_LAME=OFF \
     -DWITH_SOXR=OFF -DWITH_FDK_AAC=OFF -DWITH_OPUS=OFF \

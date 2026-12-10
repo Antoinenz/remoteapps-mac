@@ -1,0 +1,48 @@
+diff -ru a/libfreerdp/codec/CMakeLists.txt b/libfreerdp/codec/CMakeLists.txt
+--- a/libfreerdp/codec/CMakeLists.txt	2026-12-10 20:18:32
++++ b/libfreerdp/codec/CMakeLists.txt	2026-12-10 20:18:33
+@@ -144,6 +144,15 @@
+   freerdp_pc_add_requires_private("yuv")
+ endif()
+ 
++if(APPLE AND WITH_VIDEOTOOLBOX)
++  set(CODEC_SRCS ${CODEC_SRCS} h264_videotoolbox.c)
++  add_compile_definitions(WITH_VIDEOTOOLBOX)
++  find_library(VIDEOTOOLBOX_FRAMEWORK VideoToolbox REQUIRED)
++  find_library(COREMEDIA_FRAMEWORK CoreMedia REQUIRED)
++  find_library(COREVIDEO_FRAMEWORK CoreVideo REQUIRED)
++  list(APPEND CODEC_LIBS ${VIDEOTOOLBOX_FRAMEWORK} ${COREMEDIA_FRAMEWORK} ${COREVIDEO_FRAMEWORK})
++endif()
++
+ if(WITH_OPENH264)
+   set(CODEC_SRCS ${CODEC_SRCS} h264_openh264.c)
+   include_directories(SYSTEM ${OPENH264_INCLUDE_DIR})
+diff -ru a/libfreerdp/codec/h264.c b/libfreerdp/codec/h264.c
+--- a/libfreerdp/codec/h264.c	2026-12-10 20:18:32
++++ b/libfreerdp/codec/h264.c	2026-12-10 20:18:33
+@@ -739,6 +739,12 @@
+ {
+ 	int i = 0;
+ 
++#ifdef WITH_VIDEOTOOLBOX
++	{
++		subSystems[i] = &g_Subsystem_VideoToolbox;
++		i++;
++	}
++#endif
+ #ifdef WITH_MEDIACODEC
+ 	{
+ 		subSystems[i] = &g_Subsystem_mediacodec;
+diff -ru a/libfreerdp/codec/h264.h b/libfreerdp/codec/h264.h
+--- a/libfreerdp/codec/h264.h	2026-12-10 20:18:32
++++ b/libfreerdp/codec/h264.h	2026-12-10 20:18:33
+@@ -100,6 +100,9 @@
+ #if defined(_WIN32) && defined(WITH_MEDIA_FOUNDATION)
+ 	extern const H264_CONTEXT_SUBSYSTEM g_Subsystem_MF;
+ #endif
++#ifdef WITH_VIDEOTOOLBOX
++	extern const H264_CONTEXT_SUBSYSTEM g_Subsystem_VideoToolbox;
++#endif
+ #ifdef WITH_OPENH264
+ 	extern const H264_CONTEXT_SUBSYSTEM g_Subsystem_OpenH264;
+ #endif
