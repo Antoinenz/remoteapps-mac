@@ -27,6 +27,8 @@
 #include <winpr/input.h>
 #include <winpr/string.h>
 #include <winpr/synch.h>
+#include <winpr/sysinfo.h>
+#include <freerdp/autodetect.h>
 
 #define WS_MAXIMIZE 0x01000000
 
@@ -113,6 +115,19 @@ struct PstscClient
 	 * stores every RemoteApp surface as BGRA, so this is the only record of the difference. */
 	uint8_t surfaceAlpha[65536 / 8];
 	pcRdpgfxCreateSurface gfxCreateSurface;
+	pcRdpgfxStartFrame gfxStartFrame;
+	pcRdpgfxEndFrame gfxEndFrame;
+	pcRdpgfxSurfaceCommand gfxSurfaceCommand;
+
+	/* Performance counters (graphics channel thread writes, main thread reads and resets). */
+	uint64_t frameStartedAt;
+	atomic_uint_fast64_t statFrames;
+	atomic_uint_fast64_t statFrameMicros;
+	atomic_uint_fast64_t statFrameMaxMicros;
+	atomic_uint_fast64_t statVideoCommands;
+	atomic_uint_fast64_t statOtherCommands;
+	atomic_uint_fast64_t statCommandBytes;
+	atomic_uint_fast64_t statCopyMicros;
 };
 
 typedef struct
@@ -643,6 +658,77 @@ static UINT on_create_surface(RdpgfxClientContext* gfx, const RDPGFX_CREATE_SURF
 	return CHANNEL_RC_OK;
 }
 
+static uint64_t now_micros(void)
+{
+	return winpr_GetTickCount64NS() / 1000;
+}
+
+/* GFX frame timing: from the server's StartFrame to the end of decoding and drawing it, which
+ * is also when FreeRDP acknowledges the frame (the server waits for acknowledgements before
+ * sending more, so slow decoding shows up as latency). */
+static UINT on_start_frame(RdpgfxClientContext* gfx, const RDPGFX_START_FRAME_PDU* start)
+{
+	rdpGdi* gdi = gfx->custom;
+	PstscClient* client = gdi ? client_from(gdi->context) : NULL;
+	if (client)
+		client->frameStartedAt = now_micros();
+	return client && client->gfxStartFrame ? client->gfxStartFrame(gfx, start) : CHANNEL_RC_OK;
+}
+
+static UINT on_end_frame(RdpgfxClientContext* gfx, const RDPGFX_END_FRAME_PDU* end)
+{
+	rdpGdi* gdi = gfx->custom;
+	PstscClient* client = gdi ? client_from(gdi->context) : NULL;
+	const UINT rc = client && client->gfxEndFrame ? client->gfxEndFrame(gfx, end) : CHANNEL_RC_OK;
+	if (client && client->frameStartedAt)
+	{
+		const uint64_t took = now_micros() - client->frameStartedAt;
+		atomic_fetch_add(&client->statFrames, 1);
+		atomic_fetch_add(&client->statFrameMicros, took);
+		uint64_t max = atomic_load(&client->statFrameMaxMicros);
+		while (took > max && !atomic_compare_exchange_weak(&client->statFrameMaxMicros, &max, took))
+			;
+		client->frameStartedAt = 0;
+	}
+	return rc;
+}
+
+static UINT on_surface_command(RdpgfxClientContext* gfx, const RDPGFX_SURFACE_COMMAND* cmd)
+{
+	rdpGdi* gdi = gfx->custom;
+	PstscClient* client = gdi ? client_from(gdi->context) : NULL;
+	if (client && cmd)
+	{
+		const bool video = cmd->codecId == RDPGFX_CODECID_AVC420 ||
+		                   cmd->codecId == RDPGFX_CODECID_AVC444 ||
+		                   cmd->codecId == RDPGFX_CODECID_AVC444v2;
+		atomic_fetch_add(video ? &client->statVideoCommands : &client->statOtherCommands, 1);
+		atomic_fetch_add(&client->statCommandBytes, cmd->length);
+	}
+	return client && client->gfxSurfaceCommand ? client->gfxSurfaceCommand(gfx, cmd)
+	                                           : CHANNEL_RC_OK;
+}
+
+void pstsc_client_take_stats(PstscClient* client, PstscStats* stats)
+{
+	if (!client || !stats)
+		return;
+	memset(stats, 0, sizeof(*stats));
+	stats->frames = atomic_exchange(&client->statFrames, 0);
+	stats->frameMicros = atomic_exchange(&client->statFrameMicros, 0);
+	stats->frameMaxMicros = atomic_exchange(&client->statFrameMaxMicros, 0);
+	stats->videoCommands = atomic_exchange(&client->statVideoCommands, 0);
+	stats->otherCommands = atomic_exchange(&client->statOtherCommands, 0);
+	stats->commandBytes = atomic_exchange(&client->statCommandBytes, 0);
+	stats->copyMicros = atomic_exchange(&client->statCopyMicros, 0);
+	rdpContext* context = client->context;
+	if (context && context->autodetect)
+	{
+		stats->averageRTT = context->autodetect->netCharAverageRTT;
+		stats->bandwidthKbps = context->autodetect->netCharBandwidth;
+	}
+}
+
 /* GFX: called for every surface the server mapped to a RemoteApp window. */
 static UINT on_update_window_from_surface(RdpgfxClientContext* gfx, gdiGfxSurface* surface)
 {
@@ -656,10 +742,12 @@ static UINT on_update_window_from_surface(RdpgfxClientContext* gfx, gdiGfxSurfac
 		const RECTANGLE_16* r = region16_extents(&surface->invalidRegion);
 		const uint16_t id = surface->surfaceId;
 		const bool hasAlpha = (client->surfaceAlpha[id / 8] >> (id % 8)) & 1;
+		const uint64_t started = now_micros();
 		client->cb.windowSurfaceUpdated(client->cb.user, (uint32_t)surface->windowId, surface->data,
 		                                surface->scanline, surface->width, surface->height,
 		                                r->left, r->top, r->right - r->left, r->bottom - r->top,
 		                                hasAlpha);
+		atomic_fetch_add(&client->statCopyMicros, now_micros() - started);
 	}
 	region16_clear(&surface->invalidRegion);
 	return CHANNEL_RC_OK;
@@ -802,6 +890,12 @@ static void on_channel_connected(void* context, const ChannelConnectedEventArgs*
 		{
 			client->gfxCreateSurface = gfx->CreateSurface;
 			gfx->CreateSurface = on_create_surface;
+			client->gfxStartFrame = gfx->StartFrame;
+			gfx->StartFrame = on_start_frame;
+			client->gfxEndFrame = gfx->EndFrame;
+			gfx->EndFrame = on_end_frame;
+			client->gfxSurfaceCommand = gfx->SurfaceCommand;
+			gfx->SurfaceCommand = on_surface_command;
 		}
 	}
 }

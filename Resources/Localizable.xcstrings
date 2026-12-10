@@ -1555,6 +1555,29 @@
         }
       }
     },
+    "Every 5 seconds, writes frame times, network round trip and delay to the log, to find out where lag comes from. Save Diagnostics… collects the log.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5秒ごとにフレーム時間、ネットワークの往復時間、遅延をログに書き込み、遅延の原因を調べます。「診断情報を保存…」でログを収集できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5초마다 프레임 시간, 네트워크 왕복 시간, 지연을 로그에 기록하여 지연의 원인을 찾습니다. 「진단 정보 저장…」으로 로그를 모을 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每 5 秒将帧时间、网络往返时间和延迟写入日志，用于查找卡顿来源。“保存诊断信息…”会收集日志。"
+          }
+        }
+      }
+    },
     "Fill the Screen": {
       "extractionState": "manual",
       "localizations": {
@@ -2716,6 +2739,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在重新连接…（取消）"
+          }
+        }
+      }
+    },
+    "Record performance details in the log": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パフォーマンスの詳細をログに記録"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성능 세부 정보를 로그에 기록"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在日志中记录性能详情"
           }
         }
       }
@@ -4178,6 +4224,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台远程电脑还没有为 remoteapps 做好准备。请在远程电脑上运行仓库里的 enable-remoteapp.reg，重启后再连接。"
+          }
+        }
+      }
+    },
+    "Troubleshooting:": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トラブルシューティング:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제 해결:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "故障排除："
           }
         }
       }

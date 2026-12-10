@@ -145,6 +145,21 @@ PstscClient* pstsc_client_new(PstscCallbacks callbacks);
 bool pstsc_client_start(PstscClient* client, const PstscConnectOptions* options);
 /* Disconnects and waits for the RDP thread to finish. */
 void pstsc_client_stop(PstscClient* client);
+
+/* Performance counters since the last call (then reset). */
+typedef struct
+{
+	uint64_t frames;         /* graphics frames decoded */
+	uint64_t frameMicros;    /* total time from a frame's start to its acknowledgement */
+	uint64_t frameMaxMicros; /* slowest frame */
+	uint64_t videoCommands;  /* H.264 updates */
+	uint64_t otherCommands;  /* other codecs (still pictures, caches, ...) */
+	uint64_t commandBytes;   /* compressed bytes received for those updates */
+	uint64_t copyMicros;     /* time spent handing pixels to the app */
+	uint32_t averageRTT;     /* ms, as measured by the server (0 = unknown) */
+	uint32_t bandwidthKbps;  /* as measured by the server (0 = unknown) */
+} PstscStats;
+void pstsc_client_take_stats(PstscClient* client, PstscStats* stats);
 void pstsc_client_free(PstscClient* client);
 
 void pstsc_mouse_move(PstscClient* client, int32_t x, int32_t y);

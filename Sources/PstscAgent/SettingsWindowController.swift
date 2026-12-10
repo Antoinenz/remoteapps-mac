@@ -7,6 +7,7 @@ final class SettingsWindowController: NSWindowController {
 
     private let resizePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let videoBox = NSButton(checkboxWithTitle: L("Smooth video (H.264)"), target: nil, action: nil)
+    private let statsBox = NSButton(checkboxWithTitle: L("Record performance details in the log"), target: nil, action: nil)
 
     enum Key {
         static let smoothVideo = "smoothVideo"
@@ -17,7 +18,7 @@ final class SettingsWindowController: NSWindowController {
     }
 
     init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 300),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 380),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = L("Settings")
         super.init(window: window)
@@ -31,6 +32,8 @@ final class SettingsWindowController: NSWindowController {
 
         videoBox.target = self
         videoBox.action = #selector(videoChanged)
+        statsBox.target = self
+        statsBox.action = #selector(statsChanged)
 
         let grid = NSGridView(views: [
             [label(L("Resizing windows:")), resizePopUp],
@@ -38,12 +41,15 @@ final class SettingsWindowController: NSWindowController {
             [label(L("Video:")), videoBox],
             [NSGridCell.emptyContentView, note(L("Windows sends video and animation as an H.264 stream instead of still pictures. Turn this off if video looks wrong. Applies from the next connection."))],
             [NSGridCell.emptyContentView, note(L("Windows sends at most 30 frames a second unless smooth-video.reg (in the remote folder of the repository) is imported on the PC."))],
+            [label(L("Troubleshooting:")), statsBox],
+            [NSGridCell.emptyContentView, note(L("Every 5 seconds, writes frame times, network round trip and delay to the log, to find out where lag comes from. Save Diagnostics… collects the log."))],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
         grid.rowSpacing = 6
         grid.columnSpacing = 10
         grid.row(at: 2).topPadding = 14
+        grid.row(at: 5).topPadding = 14
         grid.translatesAutoresizingMaskIntoConstraints = false
 
         let content = NSView()
@@ -71,6 +77,7 @@ final class SettingsWindowController: NSWindowController {
         let defaults = UserDefaults.standard
         resizePopUp.selectItem(at: ResizeStyle.allCases.firstIndex(of: .current) ?? 0)
         videoBox.state = defaults.bool(forKey: Key.smoothVideo) ? .on : .off
+        statsBox.state = defaults.bool(forKey: PerfStats.defaultsKey) ? .on : .off
     }
 
     private func label(_ text: String) -> NSTextField {
@@ -87,6 +94,11 @@ final class SettingsWindowController: NSWindowController {
 
     @objc private func resizeChanged() {
         UserDefaults.standard.set(resizePopUp.selectedItem?.representedObject as? String, forKey: ResizeStyle.defaultsKey)
+    }
+
+    @objc private func statsChanged() {
+        UserDefaults.standard.set(statsBox.state == .on, forKey: PerfStats.defaultsKey)
+        PerfStats.shared.setEnabled(statsBox.state == .on)
     }
 
     @objc private func videoChanged() {

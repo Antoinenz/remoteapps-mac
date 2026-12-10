@@ -336,6 +336,12 @@ final class RDPSession {
     func connect(_ options: Options) -> Bool {
         disconnect()
         PerfStats.shared.start()
+        PerfStats.shared.connectionStats = { [weak self] in
+            guard let client = self?.client else { return nil }
+            var stats = PstscStats()
+            pstsc_client_take_stats(client, &stats)
+            return stats
+        }
 
         var callbacks = PstscCallbacks()
         callbacks.user = Unmanaged.passUnretained(self).toOpaque()

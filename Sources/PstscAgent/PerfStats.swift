@@ -1,11 +1,18 @@
 import Foundation
 import QuartzCore
+import PstscRDP
 
-/// Opt-in performance counters, enabled with `PSTSC_STATS=1`. Prints a line to stderr every 5 s:
-/// frames and pixels copied off the RDP thread, main-thread render time, and process CPU use.
+/// Opt-in performance counters, enabled in Settings (or with `PSTSC_STATS=1`). Prints a line to
+/// the log every 5 s: graphics frames and how long each took to decode, what the server sent,
+/// network round trip, main-thread drawing time, input-to-pixels latency and process CPU use.
 final class PerfStats {
     static let shared = PerfStats()
-    static let enabled = ProcessInfo.processInfo.environment["PSTSC_STATS"] == "1"
+    static let defaultsKey = "recordPerformance"
+    static var enabled = ProcessInfo.processInfo.environment["PSTSC_STATS"] == "1"
+        || UserDefaults.standard.bool(forKey: defaultsKey)
+
+    /// Reads the connection's own counters (graphics frames, network) at each report.
+    var connectionStats: (() -> PstscStats?)?
 
     private let lock = NSLock()
     private var timer: DispatchSourceTimer?
@@ -37,6 +44,16 @@ final class PerfStats {
         getrusage(RUSAGE_SELF, &usage)
         lastCPUTime = Double(usage.ru_utime.tv_sec) + Double(usage.ru_utime.tv_usec) / 1e6
             + Double(usage.ru_stime.tv_sec) + Double(usage.ru_stime.tv_usec) / 1e6
+    }
+
+    func setEnabled(_ on: Bool) {
+        Self.enabled = on || ProcessInfo.processInfo.environment["PSTSC_STATS"] == "1"
+        if Self.enabled {
+            start()
+        } else {
+            timer?.cancel()
+            timer = nil
+        }
     }
 
     func start() {
@@ -155,5 +172,16 @@ final class PerfStats {
             f, Double(f) / 5.0, mbps, ic, imageAvg, imax * 1000, rc, refreshAvg, rmax * 1000, inp, cpuPercent,
             shc, showAvg, shm * 1000, prc, presentAvg, lac, latencyAvg, lmax * 1000)
         fputs(line, stderr)
+
+        if let c = connectionStats?() {
+            let frameAvg = c.frames > 0 ? Double(c.frameMicros) / Double(c.frames) / 1000 : 0
+            let copyAvg = c.frames > 0 ? Double(c.copyMicros) / Double(c.frames) / 1000 : 0
+            let gfx = String(
+                format: "[stats] gfx frames=%llu (%.1f/s) decode avg=%.2fms max=%.2fms copy avg=%.2fms video=%llu other=%llu in=%.2fMB/s rtt=%ums bw=%.0fMbps\n",
+                c.frames, Double(c.frames) / 5.0, frameAvg, Double(c.frameMaxMicros) / 1000, copyAvg,
+                c.videoCommands, c.otherCommands, Double(c.commandBytes) / 5.0 / 1_048_576,
+                c.averageRTT, Double(c.bandwidthKbps) / 1000)
+            fputs(gfx, stderr)
+        }
     }
 }
