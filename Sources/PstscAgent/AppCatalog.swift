@@ -21,8 +21,8 @@ final class AppCatalog {
     /// Called about once a second while icons download, so the UI can show progress.
     var onIconsProgress: (() -> Void)?
 
-    /// kkguai 的数据目录。设 KKGUAI_SUPPORT 可以指到别处，用来在不碰真实数据的前提下
-    /// 跑一个隔离实例做自测（缓存、启动器、崩溃标记都在这个目录下面）。
+    /// The app's data folder. KKGUAI_SUPPORT points it elsewhere, to run an isolated instance for
+    /// testing without touching real data (caches, launchers and the crash marker all live here).
     static let supportFolder: URL = {
         if let override = ProcessInfo.processInfo.environment["KKGUAI_SUPPORT"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)

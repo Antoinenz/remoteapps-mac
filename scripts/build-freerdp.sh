@@ -3,7 +3,7 @@
 # FFmpeg (Homebrew's FreeRDP pulls in GPL codecs such as x264/x265 that can't ship in an MIT app),
 # and for macOS 14+ (Homebrew bottles only load on the macOS they were built for).
 # Result: build/deps/freerdp (FreeRDP + OpenSSL headers and dylibs). Needs: brew install cmake ninja
-# 사용법: scripts/build-freerdp.sh
+# Usage: scripts/build-freerdp.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Pstsc.app with bundled FreeRDP and packs it into build/Pstsc-<version>.dmg:
 # the app on the left, an Applications shortcut on the right, an arrow in between.
-# 사용법: scripts/build-dmg.sh
+# Usage: scripts/build-dmg.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

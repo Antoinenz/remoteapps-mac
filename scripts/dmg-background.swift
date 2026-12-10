@@ -1,5 +1,5 @@
 // Draws the DMG window background: an arrow from the app (left) to Applications (right).
-// 사용법: swift scripts/dmg-background.swift <output.png>
+// Usage: swift scripts/dmg-background.swift <output.png>
 import AppKit
 
 let size = NSSize(width: 600, height: 380)
@@ -21,7 +21,7 @@ arrow.lineJoinStyle = .round
 NSColor(calibratedWhite: 0.55, alpha: 1).setStroke()
 arrow.stroke()
 
-let text = "Drag Pstsc to Applications  ·  Pstsc를 응용 프로그램 폴더로 끌어 놓으세요"
+let text = "Drag kkguai to Applications"
 let style = NSMutableParagraphStyle()
 style.alignment = .center
 text.draw(in: NSRect(x: 20, y: 40, width: size.width - 40, height: 24), withAttributes: [

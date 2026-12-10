@@ -1,46 +1,34 @@
 import AppKit
 
-/// 无窗口自检：`PstscAgent --self-test`。
+/// Windowless self-test: `PstscAgent --self-test`.
 ///
-/// 只跑那些写错就会在用户机器上崩、而编译器查不出来的路径。不开窗口、不抢焦点、
-/// 不连远程、不碰用户数据，所以可以随时在后台跑。
-///
-/// 起因：0.2.2 的中文界面一打开连接窗口就崩，`Chinese.table` 里的重复键让 Swift
-/// 在初始化字典字面量时 trap。编译期不报错，非中文用户永远看不到。
+/// Covers paths that would crash or misbehave on a user's Mac but that the compiler can't catch.
+/// Opens no windows on screen, takes no focus, connects to nothing and leaves user data as it was,
+/// so it can run at any time. Translation coverage is checked at build time instead, by
+/// scripts/check-localization.py, since a running app can't switch its interface language.
 enum SelfTest {
     static func run() {
         var failures: [String] = []
 
-        // 1. 每种界面语言都要能构造连接窗口——这正是当初崩掉的那条路径。
-        for language in ["zh-Hans", "ko", "ja", "en"] {
-            let controller = ConnectWindowController()
-            guard let window = controller.window else {
-                failures.append("\(language): 连接窗口没有创建出来")
-                continue
-            }
-            // 触发一次布局，把只在 draw 时才会出错的路径也跑到。
+        // 1. The connect window must build and lay out.
+        let controller = ConnectWindowController()
+        if let window = controller.window {
             window.contentView?.layoutSubtreeIfNeeded()
-            _ = window.title
+        } else {
+            failures.append("the connect window was not created")
         }
 
-        // 2. 本地化表必须两张一致：中文有、英日没有的键，中文界面会静默显示韩语。
-        let translated = Set(Translations.allKeys)
-        let chinese = Set(Chinese.allKeys)
-        for key in chinese.subtracting(translated).sorted() {
-            failures.append("本地化缺失（中文有、英日无）：\(key)")
-        }
-        for key in translated.subtracting(chinese).sorted() {
-            failures.append("本地化缺失（英日有、中文无）：\(key)")
-        }
+        // 2. Localized lookups must return text.
+        if L("Connect").isEmpty { failures.append("localization lookup returned empty text") }
 
-        // 3. 首次启动向导也要能建出来。
+        // 3. The first-run guide must build.
         let firstRun = FirstRunWindowController()
         if firstRun.window?.contentView?.subviews.isEmpty ?? true {
-            failures.append("首次启动向导是空的")
+            failures.append("the first-run guide is empty")
         }
 
-        // 4. 老版本留下的 ~/Applications/Pstsc 앱/ 必须能搬成 ~/Applications/kkguai/。
-        //    用临时目录做，绝不碰用户真实的 Launchpad 目录。
+        // 4. The ~/Applications/Pstsc 앱/ folder left by old versions must move to ~/Applications/kkguai/.
+        //    Done in a temporary folder; the user's real Launchpad folder is never touched.
         do {
             let fm = FileManager.default
             let root = fm.temporaryDirectory.appendingPathComponent("kkmig-\(UUID().uuidString)", isDirectory: true)
@@ -52,66 +40,65 @@ enum SelfTest {
 
             let target = root.appendingPathComponent("Applications/kkguai", isDirectory: true)
             if fm.fileExists(atPath: legacy.path) {
-                failures.append("迁移后老目录还在")
+                failures.append("the old folder still exists after migration")
             }
             let moved = (try? fm.contentsOfDirectory(atPath: target.path)) ?? []
             if moved.count != 2 {
-                failures.append("迁移后应有 2 个启动器，实际 \(moved.count)")
+                failures.append("expected 2 launchers after migration, found \(moved.count)")
             }
 
-            // 两个目录同时存在时，老的补进来、新的不覆盖。
+            // When both folders exist, the old launchers are added and the new ones are kept.
             try? fm.createDirectory(at: legacy.appendingPathComponent("OldOnly.app"), withIntermediateDirectories: true)
             try? fm.createDirectory(at: target.appendingPathComponent("NewOnly.app"), withIntermediateDirectories: true)
             LauncherController.migrateLegacyFolder(in: root)
             let merged = Set((try? fm.contentsOfDirectory(atPath: target.path)) ?? [])
             if !merged.contains("OldOnly.app") || !merged.contains("NewOnly.app") || fm.fileExists(atPath: legacy.path) {
-                failures.append("合并迁移不对：\(merged.sorted())")
+                failures.append("merging migration went wrong: \(merged.sorted())")
             }
             try? fm.removeItem(at: root)
-            print("迁移验证：首次搬迁 2 个、并存合并 \(merged.count) 个")
         }
 
-        // 5. 搜索：子串、拼音全拼、拼音首字母都要命中，英文名不能被拆成首字母。
+        // 5. Search: substrings, full pinyin and pinyin initials match; English names are not split into initials.
         let searches: [(String, String, Int?)] = [
-            ("记事本", "记事本", 0),      // 前缀
-            ("计算器", "算", 1),          // 子串
-            ("记事本", "jishiben", 2),    // 全拼
-            ("记事本", "jsb", 3),         // 首字母
+            ("记事本", "记事本", 0),      // prefix
+            ("计算器", "算", 1),          // substring
+            ("记事本", "jishiben", 2),    // full pinyin
+            ("记事本", "jsb", 3),         // pinyin initials
             ("Google Chrome", "chrome", 1),
-            ("Google Chrome", "gc", nil), // 英文不走首字母
+            ("Google Chrome", "gc", nil), // no initials for English
             ("记事本", "xyz", nil),
         ]
         for (name, query, want) in searches {
             let got = SearchMatcher.score(name: name, query: query)
             if got != want {
-                failures.append("搜索 \(name)/\(query) 期望 \(String(describing: want))，实际 \(String(describing: got))")
+                failures.append("search \(name)/\(query): expected \(String(describing: want)), got \(String(describing: got))")
             }
         }
 
-        // 6. 每种断开原因都要有一句非空、且不是同一个兜底文案的说明。
+        // 6. Every disconnect reason has its own non-empty explanation.
         var seen: [String] = []
         for reason in [RDPSession.DropReason.network, .credentials, .loggedOff, .remoteEnded, .cancelled] {
             let text = DropExplanation.text(for: reason)
-            if text.isEmpty { failures.append("断开原因 \(reason) 没有说明") }
-            if seen.contains(text) { failures.append("断开原因 \(reason) 和别的原因用了同一句话") }
+            if text.isEmpty { failures.append("disconnect reason \(reason) has no explanation") }
+            if seen.contains(text) { failures.append("disconnect reason \(reason) shares its text with another reason") }
             seen.append(text)
         }
 
-        // 7. 屏幕外的窗口必须被拉回来；本来就在屏幕里的不能被挪动。
+        // 7. Off-screen windows are pulled back into view; windows already on screen stay put.
         if let screen = NSScreen.screens.first {
             let far = NSRect(x: screen.frame.maxX + 5000, y: screen.frame.maxY + 5000, width: 800, height: 600)
             let fixed = WindowLayoutStore.pullIntoView(far)
             if !screen.visibleFrame.intersects(fixed) {
-                failures.append("屏幕外的窗口没被拉回：\(fixed)")
+                failures.append("an off-screen window was not pulled back: \(fixed)")
             }
             let inside = NSRect(x: screen.visibleFrame.minX + 40, y: screen.visibleFrame.minY + 40,
                                 width: 600, height: 400)
             if WindowLayoutStore.pullIntoView(inside) != inside {
-                failures.append("屏幕内的窗口被挪动了")
+                failures.append("an on-screen window was moved")
             }
         }
 
-        // 8. 上次会话：同主机读得到，换主机读不到，清空后消失。
+        // 8. Last session: restored for the same host, not for another host, gone once cleared.
         let store = UserDefaults.standard
         let savedWorkspaces = store.data(forKey: "workspaces")
         let savedSession = store.data(forKey: "lastSession")
@@ -121,24 +108,24 @@ enum SelfTest {
         }
         WorkspaceStore.rememberLastSession(host: "192.168.1.20", appIDs: ["a", "b"])
         if WorkspaceStore.lastSession(for: "192.168.1.20") != ["a", "b"] {
-            failures.append("上次会话没存住")
+            failures.append("the last session was not saved")
         }
         if WorkspaceStore.lastSession(for: "10.0.0.9") != nil {
-            failures.append("换一台电脑不该还原上一台的程序")
+            failures.append("a different PC must not restore the previous PC's programs")
         }
         WorkspaceStore.rememberLastSession(host: "192.168.1.20", appIDs: [])
         if WorkspaceStore.lastSession(for: "192.168.1.20") != nil {
-            failures.append("清空后仍能读到上次会话")
+            failures.append("the last session is still there after clearing it")
         }
 
-        // 9. 诊断必须能说清 Mac 自己有没有网（这一项不能是 unknown，否则报告没用）。
+        // 9. Diagnostics must tell whether the Mac itself is online ("unknown" makes the report useless).
         let network = NetworkState.summary()
         if network == "unknown" {
-            failures.append("网络状态没探到")
+            failures.append("could not determine the network state")
         }
 
         if failures.isEmpty {
-            print("self-test OK：连接窗口 4 种语言、本地化 \(chinese.count) 个键、首次启动向导、搜索 \(searches.count) 项、断开说明 5 种、窗口拉回、上次会话、网络 \(network)")
+            print("self-test OK: connect window, first-run guide, launcher migration, \(searches.count) searches, 5 disconnect explanations, window pull-back, last session, network \(network)")
         } else {
             for failure in failures { FileHandle.standardError.write(Data(("self-test FAIL: " + failure + "\n").utf8)) }
             exit(1)

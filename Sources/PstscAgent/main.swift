@@ -16,7 +16,7 @@ final class PstscApplication: NSApplication {
 /// (ERRINFO_RPC_INITIATED_DISCONNECT), so only one may run. The lock is released when the process exits.
 private func acquireSingleInstanceLock() -> Bool {
     try? FileManager.default.createDirectory(at: AppCatalog.supportFolder, withIntermediateDirectories: true)
-    // 锁也放在 support 目录下：KKGUAI_SUPPORT 指向别处时，隔离实例不会和真实实例抢同一把锁。
+    // The lock lives in the support folder too, so an isolated instance (KKGUAI_SUPPORT) never shares it.
     let path = AppCatalog.supportFolder.appendingPathComponent("agent.lock").path
     let fd = open(path, O_CREAT | O_RDWR, 0o600)
     return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) == 0
@@ -44,8 +44,8 @@ if let flag = CommandLine.arguments.firstIndex(of: "--write-iconset"), CommandLi
     exit(0)
 }
 
-/// `PstscAgent --self-test`：不开窗口、不连远程，只跑那些一旦写错就会在用户机器上崩掉、
-/// 而编译期又查不出来的路径。0.2.2 的中文界面崩溃（Localization 表重复键）就属于这一类。
+/// `PstscAgent --self-test`: no windows, no connection; only the paths that would break on a user's Mac
+/// but that the compiler can't catch. See SelfTest.swift.
 if CommandLine.arguments.contains("--self-test") {
     SelfTest.run()
     exit(0)
@@ -56,7 +56,7 @@ guard acquireSingleInstanceLock() else {
     exit(1)
 }
 
-// 崩溃后自动重启一次。必须在 AppKit 起来之前装好处理器，否则启动阶段的崩溃拦不到。
+// Relaunch after a crash. Installed before AppKit starts, so crashes during launch are caught too.
 CrashGuard.begin()
 
 /// Copies everything written to stderr (our logs and FreeRDP's) into ~/Library/Logs/Pstsc/agent.log

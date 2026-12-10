@@ -32,7 +32,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
                                                                             height: desktopSize.height / s)),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = L("Windows 데스크톱")
+        window.title = L("Windows Desktop")
         window.contentAspectRatio = desktopSize
         window.acceptsMouseMovedEvents = true
         window.isReleasedWhenClosed = false

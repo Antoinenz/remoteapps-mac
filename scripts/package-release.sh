@@ -10,7 +10,7 @@ APP="build/kkguai.app"
 DMG="build/kkguai-${VERSION}-macos-arm64.dmg"
 ZIP="build/kkguai-${VERSION}-macos-arm64.zip"
 
-[ -d "$APP" ] || { echo "先运行 ./scripts/build-app.sh --no-install" >&2; exit 1; }
+[ -d "$APP" ] || { echo "Run ./scripts/build-app.sh --no-install first" >&2; exit 1; }
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

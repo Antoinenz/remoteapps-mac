@@ -12,8 +12,8 @@ enum WorkspaceStore {
     private static let key = "workspaces"
     private static let lastSessionKey = "lastSession"
 
-    /// 上次关掉 app 时还开着的程序。用户每天开同样的几个程序，重连后手动一个个点太蠢。
-    /// 和命名工作区分开存：它会被自动覆盖，不该出现在工作区菜单里。
+    /// Programs still open when the app last quit, reopened on the next connection to the same PC.
+    /// Stored apart from named workspaces: it is overwritten automatically and stays out of that menu.
     struct LastSession: Codable {
         var host: String
         var appIDs: [String]

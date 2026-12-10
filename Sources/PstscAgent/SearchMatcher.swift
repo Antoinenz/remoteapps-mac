@@ -1,15 +1,15 @@
 import Foundation
 
-/// 搜索匹配。Windows 的开始菜单搜索只做子串匹配，中文用户想找「记事本」得切输入法打全字，
-/// 而 Windows 上真正的习惯是打拼音首字母。这里补上：
+/// Search matching. Plain substring matching makes Chinese users switch input method and type the
+/// full name of 记事本 (Notepad), while typing pinyin initials is the usual habit. This matches:
 ///
-/// - 子串匹配（原有行为）
-/// - 拼音全拼（`jishiben` → 记事本）
-/// - 拼音首字母（`jsb` → 记事本）
+/// - substrings (the original behaviour)
+/// - full pinyin (`jishiben` → 记事本)
+/// - pinyin initials (`jsb` → 记事本)
 ///
-/// 首字母只对中日韩字符生效，英文名走原来的路径，不会出现 `notepad` 被拆成 `ntpd` 的怪结果。
+/// Initials only apply to CJK names, so English names are never split (no `notepad` → `ntpd`).
 enum SearchMatcher {
-    /// 把一段文字转成小写拼音（不带声调），转不出来就返回原文。
+    /// Lowercase pinyin without tones; the original text when it can't be converted.
     private static func pinyin(_ text: String) -> String? {
         let mutable = NSMutableString(string: text) as CFMutableString
         let ok = CFStringTransform(mutable, nil, kCFStringTransformToLatin, false)
@@ -19,10 +19,10 @@ enum SearchMatcher {
         return (stripped as String).lowercased()
     }
 
-    /// 拼音首字母：按词取首字母。"记事本" → "jsb"，"Google Chrome" → "gc"。
+    /// Pinyin initials, one per word: "记事本" → "jsb", "Google Chrome" → "gc".
     private static func initials(_ text: String) -> String {
         guard let full = pinyin(text) else { return "" }
-        // 转出来的拼音用空格分词，取每个词的首字母。
+        // The pinyin is space-separated; take each word's first letter.
         var result = ""
         var atWordStart = true
         for ch in full {
@@ -36,17 +36,17 @@ enum SearchMatcher {
         return result
     }
 
-    /// 是否有中日韩字符。没有的话不必算拼音，省一次转换。
+    /// Whether the text has CJK characters; without them, skip the pinyin conversion.
     private static func hasCJK(_ text: String) -> Bool {
         text.unicodeScalars.contains { scalar in
-            (0x4E00...0x9FFF).contains(scalar.value)      // 汉字
-                || (0x3040...0x30FF).contains(scalar.value) // 假名
-                || (0xAC00...0xD7AF).contains(scalar.value) // 谚文
+            (0x4E00...0x9FFF).contains(scalar.value)      // Han
+                || (0x3040...0x30FF).contains(scalar.value) // Kana
+                || (0xAC00...0xD7AF).contains(scalar.value) // Hangul
         }
     }
 
-    /// 命中程度，越小越靠前；nil 表示不匹配。
-    /// 0 前缀、1 子串、2 拼音全拼、3 拼音首字母。
+    /// Match quality, lower ranks first; nil means no match.
+    /// 0 prefix, 1 substring, 2 full pinyin, 3 pinyin initials.
     static func score(name: String, query: String) -> Int? {
         let n = name.trimmingCharacters(in: .whitespaces).lowercased()
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -54,7 +54,7 @@ enum SearchMatcher {
         if n.hasPrefix(q) { return 0 }
         if n.contains(q) { return 1 }
 
-        // 只有查询里是纯 ASCII 时才尝试拼音（用户打的是拉丁字母）。
+        // Only try pinyin when the query is plain ASCII (the user typed Latin letters).
         let queryIsLatin = q.unicodeScalars.allSatisfy { $0.isASCII }
         guard queryIsLatin, hasCJK(name) else { return nil }
 

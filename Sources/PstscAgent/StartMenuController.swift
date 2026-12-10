@@ -39,12 +39,12 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
     private let loadingLabel = NSTextField(wrappingLabelWithString: "")
     private let recentGrid = NSGridView()
     private let listView = NSStackView()
-    private let listTitle = NSTextField(labelWithString: L("모든 앱"))
+    private let listTitle = NSTextField(labelWithString: L("All apps"))
     private let backButton = NSButton()
     private let table = NSTableView()
 
     private lazy var powerButton: NSButton = {
-        let button = NSButton(image: NSImage(systemSymbolName: "power", accessibilityDescription: L("전원"))!,
+        let button = NSButton(image: NSImage(systemSymbolName: "power", accessibilityDescription: L("Power"))!,
                               target: self, action: #selector(showPowerMenu(_:)))
         button.isBordered = false
         button.contentTintColor = NSColor(white: 0.9, alpha: 1)
@@ -143,7 +143,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
         let search = makeSearchBox()
         search.heightAnchor.constraint(equalToConstant: 34).isActive = true
         search.setContentHuggingPriority(.init(1), for: .horizontal)
-        let allButton = Self.pillButton(title: L("모두  ›"), target: self, action: #selector(showAll))
+        let allButton = Self.pillButton(title: L("All  ›"), target: self, action: #selector(showAll))
         let topBar = NSStackView(views: [search, allButton, powerButton])
         topBar.orientation = .horizontal
         topBar.spacing = 10
@@ -215,7 +215,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
         searchField.font = .systemFont(ofSize: 13)
         searchField.textColor = .white
         searchField.placeholderAttributedString = NSAttributedString(
-            string: L("앱, 설정 및 문서 검색"),
+            string: L("Search for apps, settings, and documents"),
             attributes: [.foregroundColor: NSColor(white: 1, alpha: 0.5), .font: NSFont.systemFont(ofSize: 13)])
         searchField.delegate = self
 
@@ -255,7 +255,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
     private func buildList() {
         listTitle.font = .boldSystemFont(ofSize: 14)
         listTitle.textColor = .white
-        backButton.title = L("‹  뒤로")
+        backButton.title = L("‹  Back")
         Self.stylePill(backButton, target: self, action: #selector(showHome))
         let header = Self.row(listTitle, accessory: backButton)
 
@@ -295,15 +295,15 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
         case .home:
             fillHome()
         case .all:
-            listTitle.stringValue = L("모든 앱")
+            listTitle.stringValue = L("All apps")
             backButton.isHidden = false
             rows = Self.grouped(catalog.apps)
             reloadTable()
         case .search:
-            listTitle.stringValue = L("검색 결과")
+            listTitle.stringValue = L("Search results")
             backButton.isHidden = true
             let query = searchField.stringValue.trimmingCharacters(in: .whitespaces)
-            // 子串、拼音全拼、拼音首字母都算命中（见 SearchMatcher）。
+            // Substrings, full pinyin and pinyin initials all match (see SearchMatcher).
             let scored: [(app: RemoteApp, score: Int)] = catalog.apps.compactMap { app in
                 SearchMatcher.score(name: app.name, query: query).map { (app, $0) }
             }
@@ -316,10 +316,10 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
             }
             var result: [Row] = ranked.map { .app($0) }
             if !commands.isEmpty {
-                if !result.isEmpty { result.append(.header(L("명령"))) }
+                if !result.isEmpty { result.append(.header(L("Commands"))) }
                 result += commands.map { .command($0) }
             }
-            rows = result.isEmpty ? [.header(L("'%@'에 대한 결과가 없습니다", query))] : result
+            rows = result.isEmpty ? [.header(L("No results for '%@'", query))] : result
             reloadTable()
         }
         fitWindow(newPage)
@@ -338,7 +338,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
         Self.clear(pinnedGrid)
         let pinned = prefs.pinned(in: catalog.apps)
         if pinned.isEmpty && !catalog.apps.isEmpty {
-            let label = NSTextField(wrappingLabelWithString: L("고정된 앱이 없습니다. '모두'에서 앱을 우클릭해 고정하세요."))
+            let label = NSTextField(wrappingLabelWithString: L("No pinned apps. Right-click an app in 'All' to pin it."))
             label.textColor = NSColor(white: 1, alpha: 0.75)
             pinnedGrid.addRow(with: [label])
         }
@@ -363,14 +363,14 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
     /// icon-download percentage, then hides.
     private func updateLoadingLabel() {
         if let percent = catalog.listWaitPercent() {
-            loadingLabel.stringValue = L("원격 PC에서 앱 목록을 받아오는 중입니다… %d%%", Int32(percent))
+            loadingLabel.stringValue = L("Getting the app list from the remote PC… %d%%", Int32(percent))
             loadingLabel.superview?.isHidden = false
         } else if let p = catalog.iconProgress() {
             let percent = Int(Double(p.done) / Double(p.total) * 100)
-            loadingLabel.stringValue = L("앱 아이콘 받는 중… %d%% (%d/%d)", Int32(percent), Int32(p.done), Int32(p.total))
+            loadingLabel.stringValue = L("Getting app icons… %d%% (%d/%d)", Int32(percent), Int32(p.done), Int32(p.total))
             loadingLabel.superview?.isHidden = false
         } else if catalog.apps.isEmpty {
-            loadingLabel.stringValue = L("원격 PC에 연결하는 중입니다…")
+            loadingLabel.stringValue = L("Connecting to the remote PC…")
             loadingLabel.superview?.isHidden = false
         } else {
             loadingLabel.superview?.isHidden = true
@@ -397,7 +397,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
     private func contextMenu(for app: RemoteApp) -> NSMenu {
         let menu = NSMenu()
         let pinned = prefs.isPinned(app, in: catalog.apps)
-        let item = NSMenuItem(title: pinned ? L("시작 화면에서 고정 해제") : L("시작 화면에 고정"),
+        let item = NSMenuItem(title: pinned ? L("Unpin from Start") : L("Pin to Start"),
                               action: #selector(togglePin(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = app
@@ -430,12 +430,12 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
             item.representedObject = action
             menu.addItem(item)
         }
-        add(isDesktopMode ? L("앱 창 모드로 돌아가기") : L("Windows 데스크톱 보기"), .toggleDesktop)
+        add(isDesktopMode ? L("Back to App Window Mode") : L("Show Windows Desktop"), .toggleDesktop)
         menu.addItem(.separator())
-        add(L("연결 끊기"), .disconnect)
-        add(L("원격 PC 로그아웃…"), .signOut)
-        add(L("원격 PC 다시 시작…"), .restart)
-        add(L("원격 PC 시스템 종료…"), .shutDown)
+        add(L("Disconnect"), .disconnect)
+        add(L("Sign Out of Remote PC…"), .signOut)
+        add(L("Restart Remote PC…"), .restart)
+        add(L("Shut Down Remote PC…"), .shutDown)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
     }
 
@@ -555,7 +555,7 @@ final class StartMenuController: NSWindowController, NSTextFieldDelegate, NSTabl
 
     // MARK: Helpers
 
-    /// "모두" list grouped like Windows: #, then A–Z, then ㄱ–ㅎ.
+    /// "All apps" list grouped like Windows: #, then A–Z, then ㄱ–ㅎ.
     private static func grouped(_ apps: [RemoteApp]) -> [Row] {
         let keyed = apps.map { (groupKey($0.name.trimmed), $0) }
         let order: (String) -> Int = { key in

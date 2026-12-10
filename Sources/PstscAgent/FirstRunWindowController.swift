@@ -1,15 +1,15 @@
 import AppKit
 import Network
 
-/// 新用户装上以后看到的第一个东西。没有它，用户只能看到一个要填 IP 和密码的窗口，
-/// 却不知道那台 Windows 得先开 RemoteApp——这是绝大多数人第一次用就放弃的地方。
+/// The first thing a new user sees. Without it there is only a window asking for an IP and password,
+/// with no hint that RemoteApp must be turned on in Windows first: where most people give up.
 ///
-/// 三步：先在 Windows 上开好 RemoteApp（附一键 .reg 和官网指南），再填连接信息，
-/// 最后说明装不上/连不上时去哪看。做成一页，不引入任何新依赖。
+/// Three steps: turn on RemoteApp in Windows (with the .reg file and the setup guide), enter the
+/// connection details, and where to look if it won't connect. One page, no new dependencies.
 final class FirstRunWindowController: NSWindowController {
-    /// 用户点「开始连接」后交给主窗口，直接进入连接流程。
+    /// Called when the user starts connecting; hands over to the main window.
     var onStart: (() -> Void)?
-    /// 用户选了「稍后」，关掉向导，正常显示连接窗口。
+    /// Called when the user chose Later: the guide closes and the connect window shows as usual.
     var onSkip: (() -> Void)?
 
     private let steps = NSStackView()
@@ -17,7 +17,7 @@ final class FirstRunWindowController: NSWindowController {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = L("kkguai에 오신 것을 환영합니다")
+        window.title = L("Welcome to kkguai")
         window.center()
         super.init(window: window)
         build()
@@ -28,10 +28,10 @@ final class FirstRunWindowController: NSWindowController {
     private func build() {
         guard let window, let content = window.contentView else { return }
 
-        let title = NSTextField(labelWithString: L("kkguai에 오신 것을 환영합니다"))
+        let title = NSTextField(labelWithString: L("Welcome to kkguai"))
         title.font = .systemFont(ofSize: 24, weight: .semibold)
 
-        let subtitle = NSTextField(labelWithString: L("다른 Windows PC의 프로그램을 맥의 독립된 창으로. 세 단계면 됩니다."))
+        let subtitle = NSTextField(labelWithString: L("Turn programs on another Windows PC into separate Mac windows. Three steps."))
         subtitle.font = .systemFont(ofSize: 13)
         subtitle.textColor = .secondaryLabelColor
         subtitle.lineBreakMode = .byWordWrapping
@@ -43,28 +43,28 @@ final class FirstRunWindowController: NSWindowController {
 
         steps.addArrangedSubview(step(
             number: "1",
-            title: L("그 Windows PC에서 RemoteApp 켜기"),
-            detail: L("Windows 10/11 Pro, Enterprise 또는 Server가 필요합니다. Home은 안 됩니다. enable-remoteapp.reg를 실행한 뒤 한 번 재시작하세요."),
+            title: L("Turn on RemoteApp on that Windows PC"),
+            detail: L("Needs Windows 10/11 Pro, Enterprise or Server - Home won't work. Run enable-remoteapp.reg, then restart once."),
             actions: [
-                (L("enable-remoteapp.reg 내려받기"), #selector(openRemoteAppReg)),
-                (L("그림 가이드 보기"), #selector(openGuide)),
+                (L("Download enable-remoteapp.reg"), #selector(openRemoteAppReg)),
+                (L("Open the illustrated guide"), #selector(openGuide)),
             ]))
 
         steps.addArrangedSubview(step(
             number: "2",
-            title: L("돌아와서 그 PC의 주소와 계정 입력"),
-            detail: L("주소는 그 Windows의 LAN IP입니다(예: 192.168.1.20). 두 기기가 같은 네트워크에 있거나 VPN으로 연결돼 있어야 합니다."),
-            actions: [(L("네트워크에서 찾기"), #selector(scanHint))]))
+            title: L("Come back and enter that PC's address and account"),
+            detail: L("The address is that Windows PC's LAN IP (e.g. 192.168.1.20). Both machines must share a network, or be joined by VPN."),
+            actions: [(L("Find on Network"), #selector(scanHint))]))
 
         steps.addArrangedSubview(step(
             number: "3",
-            title: L("연결되면 원격 프로그램이 Launchpad에 나타납니다"),
-            detail: L("각 원격 프로그램은 ~/Applications/kkguai에 런처가 생기고, ⌥Space로 원격 시작 메뉴를 열 수 있습니다."),
-            actions: [(L("连不上？先测一下"), #selector(diagnose))]))
+            title: L("Once connected, remote programs appear in Launchpad"),
+            detail: L("Each remote program gets a launcher in ~/Applications/kkguai, and ⌥Space opens the remote Start menu."),
+            actions: [(L("Can't connect? Test it first"), #selector(diagnose))]))
 
-        let skip = NSButton(title: L("나중에"), target: self, action: #selector(skip))
+        let skip = NSButton(title: L("Later"), target: self, action: #selector(skip))
         skip.bezelStyle = .rounded
-        let start = NSButton(title: L("연결 시작"), target: self, action: #selector(start))
+        let start = NSButton(title: L("Start Connecting"), target: self, action: #selector(start))
         start.bezelStyle = .rounded
         start.keyEquivalent = "\r"
 
@@ -136,7 +136,7 @@ final class FirstRunWindowController: NSWindowController {
         return row
     }
 
-    // MARK: 动作
+    // MARK: Actions
 
     @objc private func start() {
         window?.orderOut(nil)
@@ -150,48 +150,48 @@ final class FirstRunWindowController: NSWindowController {
     }
 
     @objc private func openRemoteAppReg() {
-        // 打包在 app 里的 remote/enable-remoteapp.reg；找不到就退回仓库页面。
+        // remote/enable-remoteapp.reg is bundled in the app; fall back to the repository page without it.
         if let url = Bundle.main.url(forResource: "enable-remoteapp", withExtension: "reg") {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } else {
-            open(FirstRun.repoURL + "/blob/main/remote/enable-remoteapp.reg")
+            NSWorkspace.shared.open(Project.remoteAppRegURL)
         }
     }
 
     @objc private func openGuide() {
-        open(FirstRun.siteURL + "/remoteapp-guide.html")
+        NSWorkspace.shared.open(Project.setupGuideURL)
     }
 
-    /// 连不上时最常见的三种原因：地址错、3389 没开、Windows 那边没开 RemoteApp。
-    /// 这里让用户直接输入地址测一次，比让他去读排障文档快。
+    /// The usual reasons a connection fails: wrong address, port 3389 closed, RemoteApp not turned on.
+    /// Testing an address here is quicker than reading a troubleshooting page.
     @objc private func diagnose() {
         let alert = NSAlert()
-        alert.messageText = L("测一下能不能连上")
-        alert.informativeText = L("输入那台 Windows 的地址，点「测试」。这一步只检查 3389 端口通不通，不会登录。")
+        alert.messageText = L("Test the connection")
+        alert.informativeText = L("Enter that Windows PC's address and press Test. This only checks whether port 3389 is open; it does not sign in.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.placeholderString = "192.168.1.20"
         alert.accessoryView = field
-        alert.addButton(withTitle: L("测试"))
-        alert.addButton(withTitle: L("取消"))
+        alert.addButton(withTitle: L("Test"))
+        alert.addButton(withTitle: L("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let host = field.stringValue.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty else { return }
 
         let result = NSAlert()
-        result.messageText = L("正在测试 %@ …", host)
-        result.addButton(withTitle: L("好"))
-        // 结果要等探测回来，先显示一个进行中的对话框，回来再改文案。
+        result.messageText = L("Testing %@…", host)
+        result.addButton(withTitle: L("OK"))
+        // Show an in-progress dialog and update its text when the probe answers.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.probe(host: host) { ok, detail in
-                result.messageText = ok ? L("%@ 可以连上", host) : L("%@ 连不上", host)
+                result.messageText = ok ? L("Can reach %@", host) : L("Cannot reach %@", host)
                 result.informativeText = detail
             }
             result.runModal()
         }
     }
 
-    /// 一次 TCP 握手，只回答「通不通、多久」，不涉及账号。
+    /// One TCP handshake: answers "reachable, and how fast", without signing in.
     private func probe(host: String, completion: @escaping (Bool, String) -> Void) {
         let start = Date()
         let connection = NWConnection(host: NWEndpoint.Host(host),
@@ -205,8 +205,8 @@ final class FirstRunWindowController: NSWindowController {
                 connection.cancel()
                 let ms = Int(Date().timeIntervalSince(start) * 1000)
                 completion(ok, ok
-                    ? L("3389 端口通了，%d ms。可以回去填地址和账号了。", Int32(ms))
-                    : L("3389 端口不通。确认地址没打错、那台电脑开着、防火墙放行 3389、并且已经运行过 enable-remoteapp.reg。"))
+                    ? L("Port 3389 is open, %d ms. Go back and enter the address and account.", Int32(ms))
+                    : L("Port 3389 is not reachable. Check the address, that the PC is on, that the firewall allows 3389, and that enable-remoteapp.reg has been run."))
             }
         }
         connection.stateUpdateHandler = { state in
@@ -221,11 +221,11 @@ final class FirstRunWindowController: NSWindowController {
     }
 
     @objc private func scanHint() {
-        // 连接窗口里本来就有「在网络中查找」，这里只是提示，不重复实现。
+        // The connect window already has Find on Network; this only points to it.
         let alert = NSAlert()
-        alert.messageText = L("그 PC의 주소를 모르시나요?")
-        alert.informativeText = L("'연결 시작' 후 연결 창에서 '네트워크에서 찾기'를 누르면 같은 네트워크에서 3389 포트가 열린 PC를 찾습니다.")
-        alert.addButton(withTitle: L("확인"))
+        alert.messageText = L("Don't know that PC's address?")
+        alert.informativeText = L("After Start Connecting, press Find on Network in the connect window; it scans the local network for PCs with port 3389 open.")
+        alert.addButton(withTitle: L("OK"))
         alert.runModal()
     }
 
@@ -236,8 +236,6 @@ final class FirstRunWindowController: NSWindowController {
 
 enum FirstRun {
     static let completedKey = "firstRunCompleted"
-    static let siteURL = "https://kkguai666.github.io/kkguai"
-    static let repoURL = "https://github.com/kkguai666/kkguai"
 
     static var needed: Bool { !UserDefaults.standard.bool(forKey: completedKey) }
 }

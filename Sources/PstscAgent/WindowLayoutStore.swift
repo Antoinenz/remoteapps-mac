@@ -23,13 +23,13 @@ final class WindowLayoutStore {
         return Self.pullIntoView(NSRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]))
     }
 
-    /// 拔掉外接显示器、改分辨率、把笔记本从扩展屏搬回内屏之后，之前记下的位置可能整块
-    /// 落在所有屏幕之外——窗口看得见标题栏却拖不动，或者干脆不出现。把窗口拉回到最近的
-    /// 屏幕可见区里，尺寸保留，位置贴边。
+    /// After unplugging a display or changing resolution, a saved position can lie entirely off
+    /// screen: the window can't be dragged, or doesn't appear at all. Pull it into the visible area
+    /// of the nearest screen, keeping its size and moving it just far enough.
     static func pullIntoView(_ rect: NSRect) -> NSRect {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return rect }
-        // 已经和某块屏幕有足够交叠就不动：只露出一角的窗口是用户自己摆的。
+        // Leave it if it overlaps a screen enough: a window poking out is where the user put it.
         let enough = rect.insetBy(dx: rect.width * 0.15, dy: 0).size
         for screen in screens {
             let overlap = screen.visibleFrame.intersection(rect)
@@ -37,7 +37,7 @@ final class WindowLayoutStore {
                 return rect
             }
         }
-        // 选离它中心最近的屏幕，然后把整个窗口挪进去。
+        // Pick the screen nearest its centre and move the whole window onto it.
         let center = NSPoint(x: rect.midX, y: rect.midY)
         let target = screens.min { a, b in
             hypot(a.frame.midX - center.x, a.frame.midY - center.y)

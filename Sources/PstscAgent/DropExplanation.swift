@@ -1,31 +1,31 @@
 import Foundation
 
-/// 把断开原因翻译成「用户接下来该做什么」。
+/// Turns a disconnect reason into what the user should do next.
 ///
-/// 原来只显示「连接断开了」，用户不知道是网线拔了、密码错了，还是有人在另一台机器
-/// 抢走了会话。四种原因对应的动作完全不同，说清楚比报错误码有用。
+/// A bare "disconnected" doesn't say whether the network dropped, the password is wrong or another
+/// device took the session. Each needs a different action, so say which.
 enum DropExplanation {
-    /// 面向用户的一句话，包含下一步动作。
+    /// One sentence for the user, including the next step.
     static func text(for reason: RDPSession.DropReason) -> String {
         switch reason {
         case .network:
-            return L("网络断了，正在自动重连。检查那台电脑是否还开着、是否在同一网络。")
+            return L("The network dropped; reconnecting automatically. Check that the PC is on and on the same network.")
         case .credentials:
-            return L("密码或账号不对。重新输入一次；如果改过 Windows 密码，这里也要跟着改。")
+            return L("Wrong password or account. Enter it again; if you changed the Windows password, update it here too.")
         case .loggedOff:
-            return L("那台电脑上的会话已经注销，正在重新建立连接。")
+            return L("The session on that PC was signed out; re-establishing the connection.")
         case .remoteEnded:
-            return L("那台电脑主动断开了这次连接：可能有人在它前面登录了，或另一台设备接管了这个会话。")
+            return L("That PC ended the connection: someone may have signed in at it, or another device took over the session.")
         case .cancelled:
-            return L("连接已断开。")
+            return L("The connection was closed.")
         }
     }
 
-    /// 重连提示的措辞：告诉用户还要等多久，而不是只说「重试中」。
+    /// Reconnect wording: say how long until the next try, not just "retrying".
     static func retryText(seconds: Int, attempt: Int) -> String {
         if attempt <= 1 {
-            return L("正在重连…")
+            return L("Reconnecting…")
         }
-        return L("%d 秒后重试（第 %d 次）", Int32(seconds), Int32(attempt))
+        return L("Retrying in %d s (attempt %d)", Int32(seconds), Int32(attempt))
     }
 }

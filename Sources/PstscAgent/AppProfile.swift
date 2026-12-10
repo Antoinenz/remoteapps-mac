@@ -16,9 +16,9 @@ enum AppProfile {
 
         var title: String {
             switch self {
-            case .auto: return L("자동 (권장)")
-            case .smooth: return L("부드럽게 (영상·애니메이션)")
-            case .eco: return L("절전 (정적인 앱)")
+            case .auto: return L("Automatic (recommended)")
+            case .smooth: return L("Smooth (video, animation)")
+            case .eco: return L("Power saver (static apps)")
             }
         }
     }

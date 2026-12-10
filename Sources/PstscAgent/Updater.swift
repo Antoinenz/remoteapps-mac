@@ -4,7 +4,6 @@ import AppKit
 /// signature and swaps the app on disk, then relaunches. No browser round-trip.
 final class Updater: NSObject, URLSessionDownloadDelegate {
     static let shared = Updater()
-    static let repo = "kkguai666/kkguai"
 
     struct Release {
         let version: String
@@ -21,9 +20,9 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
         var errorDescription: String? {
             switch self {
             case .network(let reason): return reason
-            case .badResponse: return L("GitHub 응답을 이해하지 못했습니다.")
-            case .noAsset: return L("이 릴리스에 macOS 설치 파일이 없습니다.")
-            case .installFailed: return L("설치 파일을 확인하지 못했습니다.")
+            case .badResponse: return L("Couldn't read GitHub's response.")
+            case .noAsset: return L("This release has no macOS installer.")
+            case .installFailed: return L("The update file failed its signature check.")
             }
         }
     }
@@ -52,7 +51,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
 
     /// nil means "already on the newest release".
     func check(completion: @escaping (Result<Release?, Error>) -> Void) {
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!)
+        var request = URLRequest(url: Project.releasesAPI)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("kkguai-updater/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20

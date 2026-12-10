@@ -19,12 +19,12 @@ final class ConnectWindowController: NSWindowController {
     private let userField = NSTextField()
     private let passwordField = NSSecureTextField()
     private let statusLabel = NSTextField(labelWithString: "")
-    private let desktopButton = NSButton(title: L("데스크톱 모드로 접속"), target: nil, action: nil)
-    private let signOutButton = NSButton(title: L("기존 세션 로그아웃 후 연결"), target: nil, action: nil)
-    private let connectButton = NSButton(title: L("연결"), target: nil, action: nil)
-    private let rememberBox = NSButton(checkboxWithTitle: L("비밀번호를 키체인에 저장하고 다음부터 자동 연결"), target: nil, action: nil)
+    private let desktopButton = NSButton(title: L("Connect in Desktop Mode"), target: nil, action: nil)
+    private let signOutButton = NSButton(title: L("Sign Out Session and Connect"), target: nil, action: nil)
+    private let connectButton = NSButton(title: L("Connect"), target: nil, action: nil)
+    private let rememberBox = NSButton(checkboxWithTitle: L("Save the password in the Keychain and connect automatically next time"), target: nil, action: nil)
     private let profilePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let scanButton = NSButton(title: L("네트워크에서 찾기"), target: nil, action: nil)
+    private let scanButton = NSButton(title: L("Find on Network"), target: nil, action: nil)
     private let scanStatus = NSTextField(labelWithString: "")
     private let scanner = NetworkScanner()
     private var discovered: [NetworkScanner.Host] = []
@@ -38,14 +38,14 @@ final class ConnectWindowController: NSWindowController {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 320),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = L("kkguai — 원격 PC 연결")
+        window.title = L("kkguai — Connect to Remote PC")
         super.init(window: window)
 
         let defaults = UserDefaults.standard
         hostField.stringValue = defaults.string(forKey: Key.host) ?? ""
         userField.stringValue = defaults.string(forKey: Key.user) ?? ""
-        hostField.placeholderString = L("192.168.0.10 또는 pc.example.com")
-        userField.placeholderString = L("사용자 이름 또는 MicrosoftAccount\\메일주소")
+        hostField.placeholderString = L("192.168.0.10 or pc.example.com")
+        userField.placeholderString = L("User name or MicrosoftAccount\\email")
 
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.lineBreakMode = .byWordWrapping
@@ -79,10 +79,10 @@ final class ConnectWindowController: NSWindowController {
         scanRow.spacing = 10
 
         let grid = NSGridView(views: [
-            [NSTextField(labelWithString: L("저장된 PC")), profilePopUp],
-            [NSTextField(labelWithString: L("원격 PC 주소")), hostField],
-            [NSTextField(labelWithString: L("사용자")), userField],
-            [NSTextField(labelWithString: L("비밀번호")), passwordField],
+            [NSTextField(labelWithString: L("Saved PCs")), profilePopUp],
+            [NSTextField(labelWithString: L("Remote PC address")), hostField],
+            [NSTextField(labelWithString: L("User")), userField],
+            [NSTextField(labelWithString: L("Password")), passwordField],
             [NSGridCell.emptyContentView, rememberBox],
             [NSGridCell.emptyContentView, scanRow],
         ])
@@ -128,7 +128,7 @@ final class ConnectWindowController: NSWindowController {
         hostField.stringValue = defaults.string(forKey: Key.host) ?? ""
         userField.stringValue = defaults.string(forKey: Key.user) ?? ""
         passwordField.stringValue = ""
-        setBusy(false, status: connected ? L("연결을 누르면 지금 연결이 끊기고 새 PC로 연결합니다.") : "")
+        setBusy(false, status: connected ? L("Clicking Connect ends the current connection and connects to the new PC.") : "")
         reloadProfiles()
         window?.makeFirstResponder(hostField)
     }
@@ -152,7 +152,7 @@ final class ConnectWindowController: NSWindowController {
         let host = hostField.stringValue.trimmingCharacters(in: .whitespaces)
         let user = userField.stringValue.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty, !user.isEmpty, !passwordField.stringValue.isEmpty else {
-            setBusy(false, status: L("주소, 사용자, 비밀번호를 모두 입력하세요."))
+            setBusy(false, status: L("Enter the address, user and password."))
             return
         }
 
@@ -163,7 +163,7 @@ final class ConnectWindowController: NSWindowController {
 
         let credentials = Credentials(host: host, username: user, password: passwordField.stringValue)
         passwordField.stringValue = ""
-        setBusy(true, status: L("연결 중… %d%%", Int32(0)))
+        setBusy(true, status: L("Connecting… %d%%", Int32(0)))
         onConnect?(credentials, rememberBox.state == .on)
     }
 
@@ -182,7 +182,7 @@ final class ConnectWindowController: NSWindowController {
         profilePopUp.removeAllItems()
         let recents = (UserDefaults.standard.array(forKey: Key.recent) as? [[String: String]]) ?? []
         if recents.isEmpty && discovered.isEmpty {
-            profilePopUp.addItem(withTitle: L("저장된 PC 없음"))
+            profilePopUp.addItem(withTitle: L("No saved PCs"))
             profilePopUp.isEnabled = false
             return
         }
@@ -194,12 +194,12 @@ final class ConnectWindowController: NSWindowController {
             profilePopUp.addItem(withTitle: title)
             profilePopUp.lastItem?.representedObject = [host, user]
         }
-        // 换一台电脑时，旧的那条不该丢。给每台都留一个删除项，列表才不会越用越长。
+        // Switching PCs keeps the old entry; each gets a remove item so the list doesn't only grow.
         if !recents.isEmpty {
             profilePopUp.menu?.addItem(.separator())
             for entry in recents {
                 guard let host = entry["host"] else { continue }
-                let title = L("从列表移除 %@", host)
+                let title = L("Remove %@ from the list", host)
                 let item = NSMenuItem(title: title, action: #selector(removeRecent(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = host
@@ -208,7 +208,7 @@ final class ConnectWindowController: NSWindowController {
         }
         if !discovered.isEmpty {
             if !recents.isEmpty { profilePopUp.menu?.addItem(.separator()) }
-            let header = NSMenuItem(title: L("이 네트워크에서"), action: nil, keyEquivalent: "")
+            let header = NSMenuItem(title: L("On This Network"), action: nil, keyEquivalent: "")
             header.isEnabled = false
             profilePopUp.menu?.addItem(header)
             for host in discovered {
@@ -239,14 +239,14 @@ final class ConnectWindowController: NSWindowController {
 
     @objc private func scanNetwork() {
         scanButton.isEnabled = false
-        scanStatus.stringValue = L("검색 중…")
+        scanStatus.stringValue = L("Searching…")
         scanner.scan { [weak self] hosts in
             guard let self else { return }
             self.discovered = hosts
             self.scanButton.isEnabled = true
             self.scanStatus.stringValue = hosts.isEmpty
-                ? L("3389 포트를 여는 PC를 찾지 못했습니다.")
-                : L("%d대 발견", hosts.count)
+                ? L("No PC with port 3389 responded.")
+                : L("Found %d", hosts.count)
             self.reloadProfiles()
         }
     }
@@ -255,19 +255,19 @@ final class ConnectWindowController: NSWindowController {
         guard let window else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L("원격 PC의 기존 세션을 로그아웃할까요?")
-        alert.informativeText = L("원격 PC의 기존 세션을 화면에 띄웁니다. 저장할 것을 저장한 뒤 시작 → 로그아웃을 누르면 앱 창 모드로 다시 연결합니다. 로그아웃하면 그 세션의 프로그램은 모두 닫힙니다.")
-        alert.addButton(withTitle: L("계속"))
-        alert.addButton(withTitle: L("취소"))
+        alert.messageText = L("Sign out the existing session on the remote PC?")
+        alert.informativeText = L("kkguai shows the existing session on the remote PC. Save your work and choose Start → Sign out; kkguai then reconnects in app mode. Signing out closes every program in that session.")
+        alert.addButton(withTitle: L("Continue"))
+        alert.addButton(withTitle: L("Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .alertFirstButtonReturn else { return }
-            self.setBusy(true, status: L("데스크톱 모드로 연결 중…"))
+            self.setBusy(true, status: L("Connecting in desktop mode…"))
             self.onSignOutAndConnect?()
         }
     }
 
     @objc private func connectDesktop() {
-        setBusy(true, status: L("데스크톱 모드로 연결 중…"))
+        setBusy(true, status: L("Connecting in desktop mode…"))
         onConnectDesktop?()
     }
 }

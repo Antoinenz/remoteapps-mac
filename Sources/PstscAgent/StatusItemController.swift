@@ -33,15 +33,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .reachable(let ms):
             button.contentTintColor = connected ? .systemGreen : .systemYellow
             button.title = " \(ms) ms"
-            button.toolTip = L("원격 PC 연결됨 · %d ms", ms)
+            button.toolTip = L("Remote PC connected · %d ms", ms)
         case .checking:
             button.contentTintColor = .systemYellow
             button.title = ""
-            button.toolTip = L("원격 PC 확인 중…")
+            button.toolTip = L("Checking the remote PC…")
         case .unreachable:
             button.contentTintColor = .systemRed
             button.title = ""
-            button.toolTip = L("원격 PC에 연결할 수 없습니다")
+            button.toolTip = L("Can't reach the remote PC")
         case .idle:
             button.contentTintColor = .secondaryLabelColor
             button.title = ""

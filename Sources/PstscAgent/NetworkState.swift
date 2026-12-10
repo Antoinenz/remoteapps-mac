@@ -1,12 +1,12 @@
 import Foundation
 import Network
 
-/// 诊断用的网络状态。只做同步、短超时的检查，写进诊断报告里，不弹窗、不改任何设置。
+/// Network state for diagnostics: quick synchronous checks with short timeouts. No dialogs, no settings changed.
 ///
-/// 用户报「连不上」时，第一件要分清的事是：Mac 自己有没有网，还是那台 Windows 不通。
-/// 这两件事的排查方向完全不同，所以诊断报告里要分开写。
+/// When a connection fails, the first question is whether the Mac is offline or the Windows PC
+/// doesn't answer. They are fixed in different ways, so the report lists them separately.
 enum NetworkState {
-    /// 当前有没有可用的网络路径，以及是 Wi-Fi 还是有线。
+    /// Whether a network path is available, and whether it is Wi-Fi or wired.
     static func summary() -> String {
         let monitor = NWPathMonitor()
         let semaphore = DispatchSemaphore(value: 0)
@@ -27,13 +27,13 @@ enum NetworkState {
             semaphore.signal()
         }
         monitor.start(queue: .global(qos: .utility))
-        // 路径状态通常立刻就有，但不该为它卡住诊断报告。
+        // The path state is usually immediate, but the report must not hang waiting for it.
         _ = semaphore.wait(timeout: .now() + 2)
         monitor.cancel()
         return result
     }
 
-    /// 到那台电脑的 3389 通不通，顺带给出握手耗时。
+    /// Whether port 3389 on the PC answers, with the handshake time.
     static func reachability(host: String) -> String {
         let start = Date()
         let connection = NWConnection(host: NWEndpoint.Host(host),

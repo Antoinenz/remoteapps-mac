@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     /// Set when the user signs out of / shuts down the remote PC from the power menu: no auto-reconnect.
     private var userEndedRemoteSession = false
     private var reconnectWork: DispatchWorkItem?
-    /// 上次会话已经还原过，不再重复打开。
+    /// The last session was already restored; don't open it again.
     private var restoredLastSession = false
     private var connectProgressTimer: Timer?
     private var connectElapsed = 0
@@ -53,9 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private lazy var startMenu = StartMenuController(catalog: catalog, icons: appIcons, prefs: startPrefs)
     /// Groups remote windows by program and gives each program its own Dock icon.
     private lazy var programs = ProgramTracker(catalog: catalog, icons: appIcons)
-    private let windowListMenu = NSMenu(title: L("창"))
-    private let workspaceMenu = NSMenu(title: L("워크스페이스"))
-    private let appProfileMenu = NSMenu(title: L("앱별 최적화"))
+    private let windowListMenu = NSMenu(title: L("Window"))
+    private let workspaceMenu = NSMenu(title: L("Workspace"))
+    private let appProfileMenu = NSMenu(title: L("Per-app optimization"))
     private var modeMenuItem: NSMenuItem?
     private var shareHomeItem: NSMenuItem?
     private var shareClipboardItem: NSMenuItem?
@@ -64,7 +64,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private var updateItem: NSMenuItem?
     private var updateInProgress = false
     private let launchers = LauncherController()
-    private lazy var feedbackWindow = FeedbackWindowController()
     /// ⌥Space opens the remote Start menu from any app; ⌥` cycles the open remote windows.
     private var launcherHotKey: GlobalHotKey?
     private var windowCycleHotKey: GlobalHotKey?
@@ -79,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Diagnostics.installLogCapture()
-        // 老版本把启动器放在 ~/Applications/Pstsc 앱/，用户天天在 Launchpad 里看到这个韩文名。
+        // Old versions kept launchers in ~/Applications/Pstsc 앱/, a Korean name shown in Launchpad every day.
         LauncherController.migrateLegacyFolder()
         UserDefaults.standard.register(defaults: [Pref.shareHome: true, Pref.shareClipboard: true])
         NSApp.applicationIconImage = DockIcon.make()
@@ -166,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             hasBeenReady = true
             connect(mode: .apps)
         } else if FirstRun.needed {
-            // 新用户先看一页说明：不知道 Windows 那边要先开 RemoteApp 的人，第一步就会卡住。
+            // New users see one page of setup first: without RemoteApp turned on in Windows, nothing else works.
             firstRunWindow.onStart = { [weak self] in
                 UserDefaults.standard.set(true, forKey: FirstRun.completedKey)
                 self?.connectWindow.showWindow(nil)
@@ -218,17 +217,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     @objc private func saveWorkspace() {
         let ids = runningAppIDs()
         guard !ids.isEmpty, let host = credentials?.host else {
-            showSimpleAlert(L("지금 실행 중인 앱이 없습니다."), "")
+            showSimpleAlert(L("No apps are running now."), "")
             return
         }
         let alert = NSAlert()
-        alert.messageText = L("워크스페이스 저장")
-        alert.informativeText = L("지금 실행 중인 앱 %d개를 이 이름으로 저장합니다.", ids.count)
+        alert.messageText = L("Save Workspace")
+        alert.informativeText = L("Saves the %d apps that are running now under this name.", ids.count)
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        field.placeholderString = L("이름")
+        field.placeholderString = L("Name")
         alert.accessoryView = field
-        alert.addButton(withTitle: L("저장"))
-        alert.addButton(withTitle: L("취소"))
+        alert.addButton(withTitle: L("Save"))
+        alert.addButton(withTitle: L("Cancel"))
         let finish: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .alertFirstButtonReturn else { return }
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -245,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     @objc private func openWorkspace(_ sender: NSMenuItem) {
         guard let workspace = sender.representedObject as? Workspace else { return }
         guard mode == .apps, ready else {
-            showSimpleAlert(L("연결된 후에 열 수 있습니다."), "")
+            showSimpleAlert(L("Open it once connected."), "")
             return
         }
         for appID in workspace.appIDs {
@@ -257,30 +256,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private func paletteCommands() -> [StartMenuController.PaletteCommand] {
         var commands: [StartMenuController.PaletteCommand] = []
         for window in windowManager?.appWindows ?? [] where window.isVisible && !window.info.isPopup {
-            let title = window.info.title.isEmpty ? L("(제목 없음)") : window.info.title
+            let title = window.info.title.isEmpty ? L("(Untitled)") : window.info.title
             commands.append(.init(title: title) { [weak self] in
                 self?.windowManager?.bringToFront(window)
             })
         }
-        commands.append(.init(title: mode == .apps ? L("Windows 데스크톱 보기") : L("앱 창 모드로 돌아가기")) {
+        commands.append(.init(title: mode == .apps ? L("Show Windows Desktop") : L("Back to App Window Mode")) {
             [weak self] in self?.toggleMode()
         })
         if session != nil || reconnectWork != nil {
-            commands.append(.init(title: L("연결 끊기")) { [weak self] in self?.disconnect() })
+            commands.append(.init(title: L("Disconnect")) { [weak self] in self?.disconnect() })
         }
         if credentials != nil {
-            commands.append(.init(title: L("지금 다시 연결")) { [weak self] in self?.reconnectNow() })
+            commands.append(.init(title: L("Reconnect Now")) { [weak self] in self?.reconnectNow() })
         }
         for workspace in WorkspaceStore.workspaces(for: credentials?.host ?? "") {
-            commands.append(.init(title: L("워크스페이스: %@", workspace.name)) { [weak self] in
+            commands.append(.init(title: L("Workspace: %@", workspace.name)) { [weak self] in
                 guard let self else { return }
                 guard self.mode == .apps, self.ready else { return }
                 for appID in workspace.appIDs { self.launch(self.remoteApp(forID: appID)) }
             })
         }
-        commands.append(.init(title: L("진단 정보 저장…")) { [weak self] in self?.saveDiagnostics() })
-        commands.append(.init(title: L("피드백 보내기…")) { [weak self] in self?.showFeedback() })
-        commands.append(.init(title: L("업데이트 확인…")) { [weak self] in self?.checkForUpdates() })
+        commands.append(.init(title: L("Save Diagnostics…")) { [weak self] in self?.saveDiagnostics() })
+        commands.append(.init(title: L("Report an Issue…")) { [weak self] in self?.reportIssue() })
+        commands.append(.init(title: L("Check for Updates…")) { [weak self] in self?.checkForUpdates() })
         return commands
     }
 
@@ -290,7 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         updateToggleItems()
     }
 
-    /// 菜单栏里点某个远程窗口：切到前台，同时让 Windows 那边也把它激活。
+    /// A remote window picked in the menu bar: bring it forward here and activate it on the Windows side too.
     @objc private func focusRemoteWindow(_ sender: NSMenuItem) {
         guard let number = sender.representedObject as? NSNumber,
               let window = windowManager?.windows[number.uint32Value] else { return }
@@ -340,34 +339,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
-        let start = menu.addItem(withTitle: L("시작 메뉴 열기 (⌥Space)"),
+        let start = menu.addItem(withTitle: L("Open Start Menu (⌥Space)"),
                                  action: #selector(showLauncher), keyEquivalent: "")
         start.target = self
-        let retry = menu.addItem(withTitle: L("지금 다시 연결"), action: #selector(reconnectNow), keyEquivalent: "")
+        let retry = menu.addItem(withTitle: L("Reconnect Now"), action: #selector(reconnectNow), keyEquivalent: "")
         retry.target = self
         retry.isEnabled = credentials != nil
-        let cut = menu.addItem(withTitle: L("연결 끊기"), action: #selector(disconnect), keyEquivalent: "")
+        let cut = menu.addItem(withTitle: L("Disconnect"), action: #selector(disconnect), keyEquivalent: "")
         cut.target = self
         cut.isEnabled = session != nil || reconnectWork != nil
 
-        // 正在运行的程序直接列出来：不用打开主窗口就能切过去或关掉。
+        // List running programs so they can be switched to or closed without opening the main window.
         let openWindows = (windowManager?.appWindows ?? []).filter { $0.isVisible && !$0.info.isPopup }
         if !openWindows.isEmpty {
             menu.addItem(.separator())
-            let headerItem = NSMenuItem(title: L("열린 원격 창"), action: nil, keyEquivalent: "")
+            let headerItem = NSMenuItem(title: L("Open remote windows"), action: nil, keyEquivalent: "")
             headerItem.isEnabled = false
             menu.addItem(headerItem)
             for window in openWindows.prefix(10) {
-                let title = window.info.title.isEmpty ? L("(제목 없음)") : window.info.title
+                let title = window.info.title.isEmpty ? L("(Untitled)") : window.info.title
                 let item = menu.addItem(withTitle: title, action: #selector(focusRemoteWindow(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = NSNumber(value: window.info.id)
             }
         }
         menu.addItem(.separator())
-        let open = menu.addItem(withTitle: L("kkguai 열기"), action: #selector(showConnectWindow), keyEquivalent: "")
+        let open = menu.addItem(withTitle: L("Open kkguai"), action: #selector(showConnectWindow), keyEquivalent: "")
         open.target = self
-        let quit = menu.addItem(withTitle: L("kkguai 종료"), action: #selector(NSApplication.terminate(_:)),
+        let quit = menu.addItem(withTitle: L("Quit kkguai"), action: #selector(NSApplication.terminate(_:)),
                                 keyEquivalent: "q")
         quit.target = NSApp
         return menu
@@ -376,13 +375,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private func statusText() -> String {
         switch watchdog.state {
         case .reachable(let ms):
-            return ready ? L("연결됨 · %d ms", ms) : L("원격 PC 도달 가능 · %d ms", ms)
+            return ready ? L("Connected · %d ms", ms) : L("Remote PC reachable · %d ms", ms)
         case .checking:
-            return L("원격 PC 확인 중…")
+            return L("Checking the remote PC…")
         case .unreachable:
-            return L("원격 PC에 연결할 수 없습니다")
+            return L("Can't reach the remote PC")
         case .idle:
-            return credentials == nil ? L("연결되지 않음") : L("대기 중")
+            return credentials == nil ? L("Not connected") : L("Waiting")
         }
     }
 
@@ -445,7 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         let delay = reconnectAttempts < delays.count ? delays[reconnectAttempts] : 60
         reconnectAttempts += 1
         NSApp.dockTile.badgeLabel = "↻"
-        // 菜单栏和连接窗口都显示还要等多久，用户才知道该不该手动干预。
+        // Show the wait in the menu bar and the connect window, so the user knows whether to step in.
         statusItem.update(state: watchdog.state, connected: false)
         connectWindow.setBusy(true, status: DropExplanation.retryText(seconds: Int(delay), attempt: reconnectAttempts))
         FileHandle.standardError.write(Data("[pstsc] reconnecting in \(Int(delay))s (attempt \(reconnectAttempts))\n".utf8))
@@ -478,7 +477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // 退出前记下还开着的程序，下次连同一台电脑时自动打开。
+        // Remember the programs still open, to reopen them next time this PC is connected.
         if let host = credentials?.host {
             WorkspaceStore.rememberLastSession(host: host, appIDs: runningAppIDs())
         }
@@ -554,13 +553,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         case .disconnect:
             disconnect()
         case .signOut:
-            confirmRemote(L("원격 PC에서 로그아웃할까요?"), detail: L("열려 있는 원격 프로그램이 모두 닫힙니다."),
+            confirmRemote(L("Sign out of the remote PC?"), detail: L("All open remote programs will close."),
                           program: #"C:\Windows\System32\logoff.exe"#, arguments: "", staysDisconnected: true)
         case .restart:
-            confirmRemote(L("원격 PC를 다시 시작할까요?"), detail: L("열려 있는 원격 프로그램이 모두 닫히고 연결이 끊깁니다."),
+            confirmRemote(L("Restart the remote PC?"), detail: L("All open remote programs will close and the connection will end."),
                           program: #"C:\Windows\System32\shutdown.exe"#, arguments: "/r /t 0")
         case .shutDown:
-            confirmRemote(L("원격 PC를 끌까요?"), detail: L("다시 켜기 전까지 원격 PC에 연결할 수 없습니다."),
+            confirmRemote(L("Shut down the remote PC?"), detail: L("You won't be able to connect until it is turned on again."),
                           program: #"C:\Windows\System32\shutdown.exe"#, arguments: "/s /t 0", staysDisconnected: true)
         }
     }
@@ -571,8 +570,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         let alert = NSAlert()
         alert.messageText = question
         alert.informativeText = detail
-        alert.addButton(withTitle: L("확인"))
-        alert.addButton(withTitle: L("취소"))
+        alert.addButton(withTitle: L("OK"))
+        alert.addButton(withTitle: L("Cancel"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         userEndedRemoteSession = staysDisconnected
@@ -583,19 +582,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         let menu = NSMenu()
         guard session != nil else {
             if reconnectWork != nil {
-                menu.addItem(withTitle: L("다시 연결하는 중… (취소)"), action: #selector(disconnect), keyEquivalent: "")
+                menu.addItem(withTitle: L("Reconnecting… (Cancel)"), action: #selector(disconnect), keyEquivalent: "")
             }
-            menu.addItem(withTitle: L("원격 PC 연결…"), action: #selector(showConnectWindow), keyEquivalent: "")
+            menu.addItem(withTitle: L("Connect to Remote PC…"), action: #selector(showConnectWindow), keyEquivalent: "")
             return menu
         }
-        menu.addItem(withTitle: L("Windows 시작"), action: #selector(openWindowsStart), keyEquivalent: "")
-        menu.addItem(withTitle: mode == .apps ? L("Windows 데스크톱 보기") : L("앱 창 모드로 돌아가기"),
+        menu.addItem(withTitle: L("Windows Start"), action: #selector(openWindowsStart), keyEquivalent: "")
+        menu.addItem(withTitle: mode == .apps ? L("Show Windows Desktop") : L("Back to App Window Mode"),
                      action: #selector(toggleMode), keyEquivalent: "")
-        menu.addItem(withTitle: L("다른 PC로 연결…"), action: #selector(connectToAnotherPC), keyEquivalent: "")
+        menu.addItem(withTitle: L("Connect to Another PC…"), action: #selector(connectToAnotherPC), keyEquivalent: "")
         if let windows = windowManager?.appWindows, !windows.isEmpty {
             menu.addItem(.separator())
             for window in windows {
-                let item = NSMenuItem(title: window.info.title.isEmpty ? L("(제목 없음)") : window.info.title,
+                let item = NSMenuItem(title: window.info.title.isEmpty ? L("(Untitled)") : window.info.title,
                                       action: #selector(showRemoteWindow(_:)), keyEquivalent: "")
                 item.representedObject = window
                 menu.addItem(item)
@@ -690,7 +689,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         updateModeMenuTitle()
         if !session.connect(options) {
             tearDownSession()
-            connectWindow.setBusy(false, status: L("연결 설정을 만들지 못했습니다. 주소 형식을 확인하세요."))
+            connectWindow.setBusy(false, status: L("Couldn't set up the connection. Check the address format."))
             connectWindow.showWindow(nil)
         }
     }
@@ -699,12 +698,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         connectProgressTimer?.invalidate()
         if !resumingConnection { connectElapsed = 0 }
         resumingConnection = false
-        connectWindow.setBusy(true, status: L("연결 중… %d%%", Int32(min(90, connectElapsed * 5))))
+        connectWindow.setBusy(true, status: L("Connecting… %d%%", Int32(min(90, connectElapsed * 5))))
         connectProgressTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             guard let self, self.session != nil, !self.ready else { return }
             self.connectElapsed += 1
             let percent = min(90, self.connectElapsed * 5)
-            self.connectWindow.setBusy(true, status: L("연결 중… %d%%", Int32(percent)))
+            self.connectWindow.setBusy(true, status: L("Connecting… %d%%", Int32(percent)))
         }
     }
 
@@ -762,14 +761,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         if mode == .desktop && signingOutForApps {
             // Show the taken-over session so the user can save their work and sign out
             // (Start > Sign out). The logoff is detected in didDisconnect, which reconnects in app mode.
-            connectWindow.setBusy(true, status: L("원격 화면에서 저장할 것을 저장한 뒤 시작 → 로그아웃을 누르세요. 로그아웃되면 앱 창 모드로 자동 연결합니다."))
+            connectWindow.setBusy(true, status: L("Save your work on the remote screen, then choose Start → Sign out. kkguai reconnects in app mode once you're signed out."))
             desktopWindow?.present()
         } else if mode == .desktop {
-            connectWindow.setBusy(false, status: L("연결됨"))
+            connectWindow.setBusy(false, status: L("Connected"))
             connectWindow.window?.orderOut(nil)
             desktopWindow?.present()
         } else {
-            connectWindow.setBusy(true, status: L("연결됨, 원격 앱 준비 중…"))
+            connectWindow.setBusy(true, status: L("Connected, preparing remote apps…"))
         }
     }
 
@@ -782,7 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         // server just refuses. Offer desktop mode, which does show that prompt and can take over.
         stopReconnecting()
         tearDownSession()
-        connectWindow.offerDesktopMode(status: L("원격 PC가 이미 사용 중입니다(다른 사용자이거나, PC 앞에서 로그인한 같은 계정). 앱 창 모드로는 연결할 수 없습니다. 데스크톱 모드로 접속하면 그 세션을 넘겨받을 수 있습니다. 넘겨받으면 원격 PC는 잠깁니다."))
+        connectWindow.offerDesktopMode(status: L("The remote PC is already in use (another user, or the same account signed in at the PC). App window mode can't connect. Desktop mode can take over that session; when it does, the remote PC is locked."))
         connectWindow.showWindow(nil)
         NSApp.activate()
     }
@@ -816,7 +815,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             session.launch(appID: app.appID)
         } else if mode == .apps, !restoredLastSession, let host = credentials?.host,
                   let ids = WorkspaceStore.lastSession(for: host) {
-            // 上次关掉 app 时开着的程序，这次自动打开。只做一次，之后用户自己关掉的不会复活。
+            // Reopen the programs left open last time. Only once: programs the user closes later stay closed.
             restoredLastSession = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 guard let self, self.session != nil, self.ready else { return }
@@ -838,13 +837,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             if reason == .loggedOff {
                 // The old session is gone: a fresh app-mode session can start now.
                 earlyLogoffs = 0
-                connectWindow.setBusy(true, status: L("연결 중… %d%%", Int32(0)))
+                connectWindow.setBusy(true, status: L("Connecting… %d%%", Int32(0)))
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                     guard let self, self.session == nil, self.credentials != nil else { return }
                     self.connect(mode: .apps)
                 }
             } else {
-                connectWindow.offerDesktopMode(status: L("기존 세션을 로그아웃하지 못했습니다. 원격 PC에서 직접 로그아웃한 뒤 다시 연결하세요."))
+                connectWindow.offerDesktopMode(status: L("Couldn't sign out the existing session. Sign out on the remote PC yourself, then connect again."))
                 connectWindow.showWindow(nil)
                 NSApp.activate()
             }
@@ -863,7 +862,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
                 pendingLaunch = nil
                 // Most often the same account already has a desktop session (at the PC or from
                 // another RDP client): Windows can't attach RemoteApp to it and logs off (code 12).
-                connectWindow.offerDesktopMode(status: L("원격 PC가 앱 창 연결을 거부했습니다. 같은 계정이 PC 앞이나 다른 원격 데스크톱에서 로그인돼 있으면 로그아웃한 뒤 다시 연결하거나, 데스크톱 모드로 넘겨받으세요. 처음 쓰는 PC라면 enable-remoteapp.reg 적용 후 재시작하세요."))
+                connectWindow.offerDesktopMode(status: L("The remote PC refused the app-window connection. If the same account is signed in at the PC or from another remote desktop, sign out there and reconnect, or take it over in desktop mode. On a new PC, apply enable-remoteapp.reg and restart."))
                 connectWindow.showWindow(nil)
                 NSApp.activate()
                 return
@@ -885,9 +884,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             }
             credentials = nil
             updateToggleItems()
-            connectWindow.setBusy(false, status: L("비밀번호 또는 계정을 확인하세요.") + (message.map { " (\($0))" } ?? ""))
+            connectWindow.setBusy(false, status: L("Check the password or account.") + (message.map { " (\($0))" } ?? ""))
         default:
-            // 说清楚是哪种断开、下一步做什么，比只报「连接断开了」有用。
+            // Say what kind of disconnect it was and what to do next, not just "disconnected".
             connectWindow.setBusy(false, status: DropExplanation.text(for: reason))
         }
         stopReconnecting()
@@ -943,7 +942,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             tearDownSession()
             stopReconnecting()
             pendingLaunch = nil
-            connectWindow.offerDesktopMode(status: L("원격 PC가 앱 창 연결을 거부했습니다. 같은 계정이 PC 앞이나 다른 원격 데스크톱에서 로그인돼 있으면 로그아웃한 뒤 다시 연결하거나, 데스크톱 모드로 넘겨받으세요. 처음 쓰는 PC라면 enable-remoteapp.reg 적용 후 재시작하세요."))
+            connectWindow.offerDesktopMode(status: L("The remote PC refused the app-window connection. If the same account is signed in at the PC or from another remote desktop, sign out there and reconnect, or take it over in desktop mode. On a new PC, apply enable-remoteapp.reg and restart."))
             connectWindow.showWindow(nil)
             NSApp.activate()
             return
@@ -953,7 +952,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         // program failing is usually a bad path. Code 3 = not in the allow list.
         if isHelper {
             tearDownSession()
-            connectWindow.setBusy(false, status: L("이 원격 PC는 아직 kkguai 연결 준비가 되어 있지 않습니다. 저장소의 enable-remoteapp.reg를 원격 PC에서 실행하고 재시작한 뒤 다시 연결하세요."))
+            connectWindow.setBusy(false, status: L("This remote PC isn't set up for kkguai yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again."))
             connectWindow.showWindow(nil)
             NSApp.activate()
             return
@@ -961,13 +960,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
         let reason: String
         switch code {
-        case 3: reason = L("원격 PC에서 RemoteApp이 허용되어 있지 않습니다. enable-remoteapp.reg를 적용하세요.")
-        case 5: reason = L("원격 PC에서 그 경로의 프로그램을 찾지 못했습니다.")
-        default: reason = L("원격 PC에서 RemoteApp 허용 설정과 프로그램 경로를 확인하세요.")
+        case 3: reason = L("RemoteApp isn't allowed on the remote PC. Apply enable-remoteapp.reg.")
+        case 5: reason = L("The program wasn't found at that path on the remote PC.")
+        default: reason = L("Check the RemoteApp setting on the remote PC and the program path.")
         }
         let alert = NSAlert()
-        alert.messageText = L("프로그램을 실행하지 못했습니다")
-        alert.informativeText = L("%@\n오류 코드: %d\n%@", program, Int32(code), reason)
+        alert.messageText = L("Couldn't start the program")
+        alert.informativeText = L("%@\nError code: %d\n%@", program, Int32(code), reason)
         alert.runModal()
     }
 
@@ -993,41 +992,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: L("Windows 시작"), action: #selector(openWindowsStart), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("시작 메뉴 (어디서나 ⌥Space)"), action: #selector(showLauncher), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("다음 원격 창 (⌥`)"), action: #selector(cycleRemoteWindows), keyEquivalent: "")
-        let modeItem = appMenu.addItem(withTitle: L("Windows 데스크톱 보기"), action: #selector(toggleMode), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Windows Start"), action: #selector(openWindowsStart), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Start Menu (⌥Space, Anywhere)"), action: #selector(showLauncher), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Next Remote Window (⌥`)"), action: #selector(cycleRemoteWindows), keyEquivalent: "")
+        let modeItem = appMenu.addItem(withTitle: L("Show Windows Desktop"), action: #selector(toggleMode), keyEquivalent: "")
         modeMenuItem = modeItem
-        appMenu.addItem(withTitle: L("경로로 원격 프로그램 실행…"), action: #selector(launchProgramByPath), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Run Remote Program by Path…"), action: #selector(launchProgramByPath), keyEquivalent: "")
         appMenu.addItem(.separator())
-        shareHomeItem = appMenu.addItem(withTitle: L("Mac 홈 폴더를 원격 PC와 공유 ('Mac' 드라이브)"),
+        shareHomeItem = appMenu.addItem(withTitle: L("Share Mac Home Folder with Remote PC ('Mac' drive)"),
                                         action: #selector(toggleShareHome), keyEquivalent: "")
-        shareClipboardItem = appMenu.addItem(withTitle: L("Mac 클립보드 공유 (텍스트)"),
+        shareClipboardItem = appMenu.addItem(withTitle: L("Share Mac Clipboard (Text)"),
                                              action: #selector(toggleShareClipboard), keyEquivalent: "")
-        autoConnectItem = appMenu.addItem(withTitle: L("실행하면 자동 연결 (키체인에 저장)"),
+        autoConnectItem = appMenu.addItem(withTitle: L("Connect Automatically at Launch (Saved in Keychain)"),
                                           action: #selector(toggleAutoConnect), keyEquivalent: "")
-        loginItemItem = appMenu.addItem(withTitle: L("로그인 시 kkguai 열기"), action: #selector(toggleLoginItem), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("Launchpad 앱 폴더 열기"), action: #selector(openLaunchersFolder), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("원격 PC 리소스 사용량…"), action: #selector(showRemoteResources), keyEquivalent: "")
+        loginItemItem = appMenu.addItem(withTitle: L("Open kkguai at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Open Launchpad Apps Folder"), action: #selector(openLaunchersFolder), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Remote PC Resource Usage…"), action: #selector(showRemoteResources), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: L("피드백 보내기…"), action: #selector(showFeedback), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("진단 정보 저장…"), action: #selector(saveDiagnostics), keyEquivalent: "")
-        updateItem = appMenu.addItem(withTitle: L("업데이트 확인…"), action: #selector(checkForUpdates), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Report an Issue…"), action: #selector(reportIssue), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Save Diagnostics…"), action: #selector(saveDiagnostics), keyEquivalent: "")
+        updateItem = appMenu.addItem(withTitle: L("Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
         updateToggleItems()
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: L("연결 끊기"), action: #selector(disconnect), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("kkguai 종료"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Disconnect"), action: #selector(disconnect), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Quit kkguai"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
         // Standard edit commands for the connect window's text fields. Remote windows take
         // Command shortcuts before the menu sees them (RemoteContentView.performKeyEquivalent).
         let editItem = NSMenuItem()
-        let editMenu = NSMenu(title: L("편집"))
-        editMenu.addItem(withTitle: L("잘라내기"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: L("복사"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: L("붙여넣기"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: L("전체 선택"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editMenu = NSMenu(title: L("Edit"))
+        editMenu.addItem(withTitle: L("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = editMenu
         main.addItem(editItem)
 
@@ -1037,12 +1036,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         main.addItem(windowItem)
         workspaceMenu.delegate = self
         let workspaceItem = NSMenuItem()
-        workspaceItem.title = L("워크스페이스")
+        workspaceItem.title = L("Workspace")
         workspaceItem.submenu = workspaceMenu
         appMenu.addItem(.separator())
         appMenu.addItem(workspaceItem)
         appProfileMenu.delegate = self
-        let profileItem = NSMenuItem(title: L("앱별 최적화"), action: nil, keyEquivalent: "")
+        let profileItem = NSMenuItem(title: L("Per-app optimization"), action: nil, keyEquivalent: "")
         profileItem.submenu = appProfileMenu
         appMenu.addItem(profileItem)
 
@@ -1081,8 +1080,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     @objc private func toggleLoginItem() {
         if let error = LoginItem.setEnabled(!LoginItem.isEnabled) {
             let alert = NSAlert()
-            alert.messageText = L("로그인 항목을 바꾸지 못했습니다")
-            alert.informativeText = L("응용 프로그램 폴더의 kkguai.app으로 실행했을 때만 설정할 수 있습니다.\n%@", error)
+            alert.messageText = L("Couldn't change the login item")
+            alert.informativeText = L("This only works when kkguai runs as kkguai.app from the Applications folder.\n%@", error)
             alert.runModal()
         }
         updateToggleItems()
@@ -1124,7 +1123,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         }
     }
 
-    /// Feedback is read by the maintainer even when no remote PC is connected, so it is always available.
     /// Drops a zip with the log and a state report on the Desktop; nothing leaves the Mac.
     @objc private func saveDiagnostics() {
         var extra: [String: String] = [
@@ -1142,18 +1140,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         case .idle: extra["Remote PC"] = "idle"
         }
         guard let zip = Diagnostics.saveBundle(extra: extra) else {
-            showSimpleAlert(L("진단 정보를 저장하지 못했습니다."), "")
+            showSimpleAlert(L("Could not save diagnostics."), "")
             return
         }
         NSWorkspace.shared.activateFileViewerSelecting([zip])
-        showSimpleAlert(L("진단 정보를 저장했습니다."), zip.path)
+        showSimpleAlert(L("Diagnostics saved."), zip.path)
     }
 
-    @objc private func showFeedback() {
-        feedbackWindow.prepareToShow()
-        feedbackWindow.showWindow(nil)
-        feedbackWindow.window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+    /// Opens a pre-filled GitHub issue in the browser; nothing is sent until the user submits it.
+    @objc private func reportIssue() {
+        NSWorkspace.shared.open(Project.newIssueURL())
     }
 
     // MARK: Updates
@@ -1161,17 +1157,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     /// Asks GitHub for the newest release and, with one click, downloads and installs it.
     @objc private func checkForUpdates() {
         guard !updateInProgress else { return }
-        updateItem?.title = L("업데이트 확인 중…")
+        updateItem?.title = L("Checking for Updates…")
         updateItem?.isEnabled = false
         Updater.shared.check { [weak self] result in
             guard let self else { return }
-            self.updateItem?.title = L("업데이트 확인…")
+            self.updateItem?.title = L("Check for Updates…")
             self.updateItem?.isEnabled = true
             switch result {
             case .failure(let error):
-                self.showSimpleAlert(L("업데이트를 확인하지 못했습니다."), error.localizedDescription)
+                self.showSimpleAlert(L("Couldn't check for updates."), error.localizedDescription)
             case .success(nil):
-                self.showSimpleAlert(L("최신 버전입니다."), L("현재 버전 %@", Updater.currentVersion))
+                self.showSimpleAlert(L("You're up to date."), L("Current version %@", Updater.currentVersion))
             case .success(let release?):
                 self.offerUpdate(release)
             }
@@ -1180,36 +1176,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
     private func offerUpdate(_ release: Updater.Release) {
         let alert = NSAlert()
-        alert.messageText = L("새 버전 %@ 사용 가능", release.version)
+        alert.messageText = L("Version %@ is available", release.version)
         alert.informativeText = String(release.notes.prefix(1500))
-        alert.addButton(withTitle: L("다운로드 및 설치"))
-        alert.addButton(withTitle: L("나중에"))
+        alert.addButton(withTitle: L("Download and Install"))
+        alert.addButton(withTitle: L("Later"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         updateInProgress = true
         updateItem?.isEnabled = false
         Updater.shared.download(release, progress: { [weak self] fraction in
-            self?.updateItem?.title = L("다운로드 중… %d%%", Int32(fraction * 100))
+            self?.updateItem?.title = L("Downloading… %d%%", Int32(fraction * 100))
         }) { [weak self] result in
             guard let self else { return }
             self.updateInProgress = false
-            self.updateItem?.title = L("업데이트 확인…")
+            self.updateItem?.title = L("Check for Updates…")
             self.updateItem?.isEnabled = true
             switch result {
             case .failure(let error):
-                self.showSimpleAlert(L("업데이트를 설치하지 못했습니다."), error.localizedDescription)
+                self.showSimpleAlert(L("Couldn't install the update."), error.localizedDescription)
             case .success(let dmg):
                 let confirm = NSAlert()
-                confirm.messageText = L("%@ 설치를 위해 다시 시작합니다.", release.version)
-                confirm.informativeText = L("앱이 종료되면 새 버전으로 교체되고 자동으로 다시 열립니다.")
-                confirm.addButton(withTitle: L("지금 재시작"))
-                confirm.addButton(withTitle: L("나중에"))
+                confirm.messageText = L("Restarting to install %@.", release.version)
+                confirm.informativeText = L("The app will quit, be replaced, and reopen automatically.")
+                confirm.addButton(withTitle: L("Restart Now"))
+                confirm.addButton(withTitle: L("Later"))
                 guard confirm.runModal() == .alertFirstButtonReturn else { return }
                 do {
                     try Updater.installAndRelaunch(dmg: dmg)
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { NSApp.terminate(nil) }
                 } catch {
-                    self.showSimpleAlert(L("업데이트를 설치하지 못했습니다."), error.localizedDescription)
+                    self.showSimpleAlert(L("Couldn't install the update."), error.localizedDescription)
                 }
             }
         }
@@ -1220,7 +1216,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = details
-        alert.addButton(withTitle: L("확인"))
+        alert.addButton(withTitle: L("OK"))
         alert.runModal()
     }
 
@@ -1229,7 +1225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         guard mode == .apps, ready, let session else {
             if showResult {
                 let alert = NSAlert()
-                alert.messageText = L("앱 창 모드로 연결된 상태에서만 측정할 수 있습니다.")
+                alert.messageText = L("Measuring works only while connected in app window mode.")
                 alert.runModal()
             }
             return
@@ -1261,8 +1257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         scroll.documentView = text
         scroll.hasVerticalScroller = true
         let alert = NSAlert()
-        alert.messageText = L("원격 PC 리소스 사용량")
-        alert.informativeText = L("kkguai 연결 세션의 프로세스와 원격 데스크톱 서비스를 3초 동안 측정했습니다.")
+        alert.messageText = L("Remote PC Resource Usage")
+        alert.informativeText = L("Measured the processes of the kkguai session and the Remote Desktop service over 3 seconds.")
         alert.accessoryView = scroll
         NSApp.activate()
         alert.runModal()
@@ -1273,7 +1269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     }
 
     private func updateModeMenuTitle() {
-        modeMenuItem?.title = mode == .apps ? L("Windows 데스크톱 보기") : L("앱 창 모드로 돌아가기")
+        modeMenuItem?.title = mode == .apps ? L("Show Windows Desktop") : L("Back to App Window Mode")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -1283,7 +1279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
                 .filter { $0.windowIds.contains { windowManager?.isPresent($0) ?? false } }
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             if running.isEmpty {
-                let empty = NSMenuItem(title: L("지금 떠 있는 원격 앱이 없습니다"), action: nil, keyEquivalent: "")
+                let empty = NSMenuItem(title: L("No remote apps are open right now"), action: nil, keyEquivalent: "")
                 empty.isEnabled = false
                 menu.addItem(empty)
                 return
@@ -1301,13 +1297,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
                     sub.addItem(choice)
                 }
                 sub.addItem(.separator())
-                let pin = NSMenuItem(title: L("열 때 항상 위에 두기"), action: #selector(toggleAppProfilePinned(_:)),
+                let pin = NSMenuItem(title: L("Keep on top when opened"), action: #selector(toggleAppProfilePinned(_:)),
                                      keyEquivalent: "")
                 pin.target = self
                 pin.representedObject = program.key
                 pin.state = AppProfile.isPinned(program.key) ? .on : .off
                 sub.addItem(pin)
-                let reset = NSMenuItem(title: L("기본값으로 되돌리기"), action: #selector(resetAppProfile(_:)),
+                let reset = NSMenuItem(title: L("Reset to defaults"), action: #selector(resetAppProfile(_:)),
                                        keyEquivalent: "")
                 reset.target = self
                 reset.representedObject = program.key
@@ -1319,7 +1315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         }
         if menu === workspaceMenu {
             menu.removeAllItems()
-            let save = menu.addItem(withTitle: L("워크스페이스 저장…"),
+            let save = menu.addItem(withTitle: L("Save Workspace…"),
                                     action: #selector(saveWorkspace), keyEquivalent: "")
             save.target = self
             save.isEnabled = ready && !runningAppIDs().isEmpty
@@ -1334,7 +1330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
                 menu.addItem(item)
             }
             if saved.isEmpty {
-                let empty = NSMenuItem(title: L("저장된 워크스페이스 없음"), action: nil, keyEquivalent: "")
+                let empty = NSMenuItem(title: L("No saved workspaces"), action: nil, keyEquivalent: "")
                 empty.isEnabled = false
                 menu.addItem(empty)
             }
@@ -1342,39 +1338,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         }
         guard menu === windowListMenu else { return }
         menu.removeAllItems()
-        let zoom = menu.addItem(withTitle: L("화면 채우기"), action: #selector(toggleRemoteZoom), keyEquivalent: "f")
+        let zoom = menu.addItem(withTitle: L("Fill the Screen"), action: #selector(toggleRemoteZoom), keyEquivalent: "f")
         zoom.keyEquivalentModifierMask = [.command, .option]
         zoom.target = self
-        let pin = menu.addItem(withTitle: L("항상 위에 두기"), action: #selector(toggleRemotePinned), keyEquivalent: "t")
+        let pin = menu.addItem(withTitle: L("Keep on Top"), action: #selector(toggleRemotePinned), keyEquivalent: "t")
         pin.keyEquivalentModifierMask = [.command, .option]
         pin.target = self
         pin.state = activeRemoteWindow?.isPinned == true ? .on : .off
-        let move = menu.addItem(withTitle: L("다음 화면으로 이동"), action: #selector(moveRemoteToNextDisplay), keyEquivalent: "")
+        let move = menu.addItem(withTitle: L("Move to Next Screen"), action: #selector(moveRemoteToNextDisplay), keyEquivalent: "")
         move.target = self
         move.isEnabled = NSScreen.screens.count > 1
-        // 报障和沟通时经常要把窗口标题发给别人，从菜单里复制比手打准。
-        let copyTitle = menu.addItem(withTitle: L("复制窗口标题"), action: #selector(copyRemoteWindowTitle), keyEquivalent: "")
+        // Window titles often get pasted into bug reports; copying beats retyping.
+        let copyTitle = menu.addItem(withTitle: L("Copy Window Title"), action: #selector(copyRemoteWindowTitle), keyEquivalent: "")
         copyTitle.target = self
         copyTitle.isEnabled = activeRemoteWindow != nil
-        // 开了十几个远程窗口之后，一键全收起来比一个个点快。
-        let minimizeAll = menu.addItem(withTitle: L("全部最小化"), action: #selector(minimizeAllRemoteWindows), keyEquivalent: "")
+        // With a dozen remote windows open, one command beats minimizing each.
+        let minimizeAll = menu.addItem(withTitle: L("Minimize All"), action: #selector(minimizeAllRemoteWindows), keyEquivalent: "")
         minimizeAll.target = self
         minimizeAll.isEnabled = !(windowManager?.appWindows ?? []).filter(\.isVisible).isEmpty
-        let restoreAll = menu.addItem(withTitle: L("全部恢复"), action: #selector(restoreAllRemoteWindows), keyEquivalent: "")
+        let restoreAll = menu.addItem(withTitle: L("Restore All"), action: #selector(restoreAllRemoteWindows), keyEquivalent: "")
         restoreAll.target = self
         restoreAll.isEnabled = !(windowManager?.appWindows ?? []).isEmpty
         menu.addItem(.separator())
         let windows = windowManager?.appWindows ?? []
         if windows.isEmpty {
-            menu.addItem(withTitle: L("열린 원격 창 없음"), action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: L("No Open Remote Windows"), action: nil, keyEquivalent: "")
         }
         for window in windows {
-            let title = window.info.title.isEmpty ? L("(제목 없음)") : window.info.title
+            let title = window.info.title.isEmpty ? L("(Untitled)") : window.info.title
             let item = NSMenuItem(title: title, action: #selector(showRemoteWindow(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = window
             if window.info.showState == RemoteWindowInfo.showMinimized {
-                item.title += L(" (최소화됨)")
+                item.title += L(" (Minimized)")
             }
             menu.addItem(item)
         }
@@ -1418,7 +1414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
     @objc private func copyRemoteWindowTitle() {
         guard let window = activeRemoteWindow else { return }
-        let title = window.info.title.isEmpty ? L("(제목 없음)") : window.info.title
+        let title = window.info.title.isEmpty ? L("(Untitled)") : window.info.title
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(title, forType: .string)
     }
@@ -1445,13 +1441,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             return
         }
         let alert = NSAlert()
-        alert.messageText = L("원격 프로그램 실행")
-        alert.informativeText = L("원격 PC에 있는 실행 파일의 전체 경로를 입력하세요.")
+        alert.messageText = L("Run Remote Program")
+        alert.informativeText = L("Enter the full path of the program on the remote PC.")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
         field.placeholderString = #"C:\Program Files\...\program.exe"#
         alert.accessoryView = field
-        alert.addButton(withTitle: L("실행"))
-        alert.addButton(withTitle: L("취소"))
+        alert.addButton(withTitle: L("Run"))
+        alert.addButton(withTitle: L("Cancel"))
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let path = field.stringValue.trimmingCharacters(in: .whitespaces)
@@ -1475,7 +1471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         guard session != nil || wasReconnecting else { return }
         tearDownSession()
         pendingLaunch = nil
-        connectWindow.setBusy(false, status: L("연결을 끊었습니다."))
+        connectWindow.setBusy(false, status: L("Disconnected."))
         connectWindow.showWindow(nil)
     }
 }

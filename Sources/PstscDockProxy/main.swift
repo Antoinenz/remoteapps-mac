@@ -101,17 +101,18 @@ final class ProxyDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// "(Untitled)" in the Mac's language (Korean, Japanese, else English), like the main app.
+/// "(Untitled)" in the Mac's language, matching the main app's translations.
 let untitledLabel: String = {
     for identifier in Locale.preferredLanguages {
         if identifier.hasPrefix("ko") { return "(제목 없음)" }
         if identifier.hasPrefix("ja") { return "(タイトルなし)" }
+        if identifier.hasPrefix("zh") { return "（无标题）" }
         if identifier.hasPrefix("en") { return "(Untitled)" }
     }
     return "(Untitled)"
 }()
 
-/// Launcher mode (bundles in ~/Applications/Pstsc 앱, made for Launchpad/Spotlight): ask Pstsc to
+/// Launcher mode (bundles in ~/Applications/kkguai, made for Launchpad/Spotlight): ask Pstsc to
 /// start the remote app, opening Pstsc first if it is not running, then quit right away.
 if let appID = Bundle.main.object(forInfoDictionaryKey: "PstscLaunchAppID") as? String {
     let agentID = "com.pstsc.agent"

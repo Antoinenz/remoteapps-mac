@@ -6,8 +6,8 @@ import CryptoKit
 /// A launcher is a copy of PstscDockProxy in launcher mode: it asks kkguai to start the app
 /// (opening kkguai first if needed) and quits.
 final class LauncherController {
-    /// 用户的主目录。KKGUAI_HOME 可以把整个 ~/Applications 指到临时目录，
-    /// 这样跑隔离实例时不会动到用户真实的 Launchpad 文件夹。
+    /// The user's home folder. KKGUAI_HOME points ~/Applications at a temporary folder, so an
+    /// isolated instance never touches the real Launchpad folder.
     static var home: URL {
         if let override = ProcessInfo.processInfo.environment["KKGUAI_HOME"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
@@ -16,9 +16,9 @@ final class LauncherController {
     }
     static var folder: URL { home.appendingPathComponent("Applications/kkguai", isDirectory: true) }
 
-    /// 早期版本把启动器放在 ~/Applications/Pstsc 앱/。用户每次打开 Launchpad 都会看到这个
-    /// 韩文目录名，所以改成 kkguai，并把老目录整体搬过来，不留下第二个文件夹。
-    /// `in` 只给自检用；正常调用走真实主目录。
+    /// Early versions kept launchers in ~/Applications/Pstsc 앱/, a Korean folder name shown in
+    /// Launchpad. Move everything to ~/Applications/kkguai/ and leave no second folder behind.
+    /// `in` is for the self-test only; normal calls use the real home folder.
     static func migrateLegacyFolder(in root: URL? = nil) {
         let fm = FileManager.default
         let base = root ?? home
@@ -29,7 +29,7 @@ final class LauncherController {
             try? fm.moveItem(at: legacy, to: target)
             return
         }
-        // 两个都在：把老目录里新目录没有的启动器补过去，然后删掉老目录。
+        // Both exist: copy over launchers the new folder lacks, then delete the old folder.
         let existing = Set((try? fm.contentsOfDirectory(atPath: target.path)) ?? [])
         for item in (try? fm.contentsOfDirectory(atPath: legacy.path)) ?? [] where !existing.contains(item) {
             try? fm.moveItem(at: legacy.appendingPathComponent(item),
