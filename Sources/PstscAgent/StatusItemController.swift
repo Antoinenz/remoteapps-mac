@@ -1,17 +1,17 @@
 import AppKit
 
-/// A menu-bar dot that says, at a glance, whether the Windows PC is reachable — and how fast —
-/// without switching to the app. The menu itself is rebuilt on open so it always shows live state.
+/// The menu bar icon: whether the Windows PC is connected, at a glance. The menu is rebuilt each
+/// time it opens, so it always shows live state (including latency).
 final class StatusItemController: NSObject, NSMenuDelegate {
     var menuBuilder: (() -> NSMenu)?
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     override init() {
         super.init()
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        item.button?.imagePosition = .imageLeading
+        item.button?.imagePosition = .imageOnly
         update(state: .idle, connected: false)
     }
 
@@ -24,28 +24,39 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// A monochrome template symbol, so macOS colours it like every other menu bar icon (white on
+    /// a dark menu bar, black on a light one). Colour and text in the menu bar went wrong: the
+    /// latency was drawn in black on dark menu bars. Latency is in the menu's first line instead.
     func update(state: ConnectionWatchdog.State, connected: Bool) {
         guard let button = item.button else { return }
-        let symbol = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
-        symbol?.isTemplate = true
-        button.image = symbol
+        let symbol: String
+        let dimmed: Bool
+        let tip: String
         switch state {
         case .reachable(let ms):
-            button.contentTintColor = connected ? .systemGreen : .systemYellow
-            button.title = " \(ms) ms"
-            button.toolTip = L("Remote PC connected · %d ms", ms)
+            symbol = "desktopcomputer"
+            dimmed = !connected
+            tip = connected ? L("Remote PC connected · %d ms", ms) : L("Remote PC reachable · %d ms", ms)
         case .checking:
-            button.contentTintColor = .systemYellow
-            button.title = ""
-            button.toolTip = L("Checking the remote PC…")
+            symbol = "desktopcomputer"
+            dimmed = true
+            tip = L("Checking the remote PC…")
         case .unreachable:
-            button.contentTintColor = .systemRed
-            button.title = ""
-            button.toolTip = L("Can't reach the remote PC")
+            symbol = "desktopcomputer.trianglebadge.exclamationmark"
+            dimmed = false
+            tip = L("Can't reach the remote PC")
         case .idle:
-            button.contentTintColor = .secondaryLabelColor
-            button.title = ""
-            button.toolTip = "kkguai"
+            symbol = "desktopcomputer"
+            dimmed = true
+            tip = L("Not connected")
         }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
+        image?.isTemplate = true
+        button.image = image
+        button.title = ""
+        button.contentTintColor = nil
+        button.appearsDisabled = dimmed
+        button.toolTip = tip
+        button.setAccessibilityLabel(tip)
     }
 }
