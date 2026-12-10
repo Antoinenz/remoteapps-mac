@@ -1,10 +1,15 @@
+<div align="center">
+
+<img src="assets/logo.png" width="112" height="112" alt="remoteapps icon" />
+
 # remoteapps
 
-Windows programs as real Mac windows. remoteapps connects to a Windows PC you already have over
-RDP RemoteApp, and shows each program in its own Mac window with its own Dock icon and ⌘Tab entry.
-The programs run on the PC; the Mac shows their windows and sends the keyboard and mouse.
+**Windows programs as real Mac windows, over Remote Desktop. Swift + FreeRDP.**
 
-No virtual machine, no full-screen remote desktop.
+remoteapps connects to a Windows PC you already have and shows each program in its own Mac
+window, with its own Dock icon and ⌘Tab entry. No virtual machine, no full-screen remote desktop.
+
+</div>
 
 ## What it does
 
@@ -13,6 +18,8 @@ No virtual machine, no full-screen remote desktop.
 - A Start menu of the PC's programs, and ⌥Space to search programs and commands
 - Windows cursors, clipboard text both ways, Mac input methods (Chinese, Japanese, Korean)
 - Multiple displays: the Mac's layout is sent to the PC, windows can move between screens
+- Smooth video: H.264 streaming, up to 60 frames a second
+- Live window resizing, or an outline on slow connections
 - Saved PCs, passwords kept in the Mac Keychain, PCs found on the network and on Tailscale
 - Reconnects on its own; the menu bar icon shows the connection
 - Desktop mode, for the whole Windows desktop in one window
@@ -31,6 +38,8 @@ You need Windows 10 or 11 **Pro** or Enterprise (Home can't accept remote deskto
 2. Import [`remote/enable-remoteapp.reg`](remote/enable-remoteapp.reg) as an administrator, then
    restart Windows. It lets any program open as a RemoteApp window; without it, programs may not start.
 3. Optional: [`remote/single-session.reg`](remote/single-session.reg) keeps one session per account.
+4. Optional: [`remote/smooth-video.reg`](remote/smooth-video.reg) allows 60 frames a second (Windows
+   sends 30 by default) and uses the graphics card to encode video. Restart Windows after it.
 
 The Mac and the PC must be on the same network, or reachable through a VPN such as Tailscale.
 Don't open port 3389 to the internet.
@@ -63,7 +72,8 @@ and **Save Diagnostics…** in the app menu packs them up (no passwords). Report
 remoteapps is a fork of [kkguai](https://github.com/kkguai666/kkguai), which grew out of
 [Pstsc](https://github.com/D-opamin-e/pstsc). Both are MIT licensed; thanks to their authors.
 The RDP work is done by [FreeRDP](https://github.com/FreeRDP/FreeRDP) (Apache 2.0) and
-[OpenSSL](https://www.openssl.org) (Apache 2.0).
+[OpenSSL](https://www.openssl.org) (Apache 2.0), and video is decoded by
+[OpenH264](https://github.com/cisco/openh264) (BSD).
 
 ## License
 
