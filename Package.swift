@@ -14,16 +14,16 @@ let package = Package(
             name: "PstscRDP",
             cSettings: [
                 .unsafeFlags([
-                    "-I\(freerdpPrefix)/include/freerdp0",
-                    "-I\(freerdpPrefix)/include/winpr0",
+                    "-I\(freerdpPrefix)/include/freerdp3",
+                    "-I\(freerdpPrefix)/include/winpr3",
                     "-Wno-deprecated-declarations",
                 ]),
             ],
             linkerSettings: [
                 .unsafeFlags(["-L\(freerdpPrefix)/lib"]),
-                .linkedLibrary("freerdp0"),
-                .linkedLibrary("freerdp-client0"),
-                .linkedLibrary("winpr0"),
+                .linkedLibrary("freerdp3"),
+                .linkedLibrary("freerdp-client3"),
+                .linkedLibrary("winpr3"),
             ]
         ),
         // The agent: one RDP connection, each remote window shown as its own NSWindow.
