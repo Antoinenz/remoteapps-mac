@@ -4,7 +4,7 @@ import Foundation
 /// moving the project (or renaming it) is a one-file change.
 enum Project {
     /// GitHub "owner/name" of the repository that publishes releases of this build.
-    static let repo = "Antoinenz/kkguai"
+    static let repo = "Antoinenz/remoteapps-mac"
 
     static let repoURL = URL(string: "https://github.com/\(repo)")!
     static let releasesAPI = URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!

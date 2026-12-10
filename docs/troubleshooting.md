@@ -65,6 +65,6 @@ Saved passwords are in Keychain Access: search for `remoteapps` (or `com.pstsc.a
 
 ## Still stuck?
 
-Open an [issue](https://github.com/Antoinenz/kkguai/issues) with your macOS and Windows versions,
+Open an [issue](https://github.com/Antoinenz/remoteapps-mac/issues) with your macOS and Windows versions,
 how the Mac reaches the PC (LAN, VPN, Tailscale), the steps, and the diagnostics from
 **Save Diagnostics…** in the app menu.

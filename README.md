@@ -40,8 +40,8 @@ Don't open port 3389 to the internet.
 macOS 14 or later, Apple Silicon. There are no releases of this fork yet, so build it:
 
 ```bash
-git clone https://github.com/Antoinenz/kkguai.git remoteapps
-cd remoteapps
+git clone https://github.com/Antoinenz/remoteapps-mac.git
+cd remoteapps-mac
 scripts/build-app.sh                # builds and installs /Applications/remoteapps.app
 scripts/build-app.sh --no-install   # builds build/remoteapps.app only
 ```
@@ -56,7 +56,7 @@ Then open remoteapps, enter the PC's address, user name and password, and pick p
 
 See [docs/troubleshooting.md](docs/troubleshooting.md). Logs are in `~/Library/Logs/remoteapps/`,
 and **Save Diagnostics…** in the app menu packs them up (no passwords). Report problems with
-**Report an Issue…**, or on [GitHub](https://github.com/Antoinenz/kkguai/issues).
+**Report an Issue…**, or on [GitHub](https://github.com/Antoinenz/remoteapps-mac/issues).
 
 ## Credits
 
