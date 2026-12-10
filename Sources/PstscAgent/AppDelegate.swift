@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private var notificationsEnabled = false
 
     private let connectWindow = ConnectWindowController()
+    private lazy var settingsWindow = SettingsWindowController()
     private let firstRunWindow = FirstRunWindowController()
     private let catalog = AppCatalog()
     private let appIcons = AppIconStore()
@@ -85,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         // Launchers from earlier builds (~/Applications/Pstsc 앱, ~/Applications/kkguai).
         LauncherController.migrateLegacyFolder()
         UserDefaults.standard.register(defaults: [Pref.shareHome: true, Pref.shareClipboard: true])
+        SettingsWindowController.registerDefaults()
         buildMenus()
         connectWindow.onConnect = { [weak self] credentials, options in
             guard let self else { return }
@@ -1016,6 +1018,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         appMenu.addItem(withTitle: L("Windows Start"), action: #selector(openWindowsStart), keyEquivalent: "")
         appMenu.addItem(withTitle: L("Start Menu (⌥Space, Anywhere)"), action: #selector(showLauncher), keyEquivalent: "")
         appMenu.addItem(withTitle: L("Next Remote Window (⌥`)"), action: #selector(cycleRemoteWindows), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Settings…"), action: #selector(showSettings), keyEquivalent: ",")
         let modeItem = appMenu.addItem(withTitle: L("Show Windows Desktop"), action: #selector(toggleMode), keyEquivalent: "")
         modeMenuItem = modeItem
         appMenu.addItem(withTitle: L("Run Remote Program by Path…"), action: #selector(launchProgramByPath), keyEquivalent: "")
@@ -1067,6 +1070,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         appMenu.addItem(profileItem)
 
         NSApp.mainMenu = main
+    }
+
+    @objc private func showSettings() {
+        settingsWindow.showWindow(nil)
     }
 
     private func updateToggleItems() {

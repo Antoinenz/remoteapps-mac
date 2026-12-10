@@ -168,6 +168,63 @@ final class FrameStore: @unchecked Sendable {
         return r
     }
 
+    var pixelSize: (width: Int, height: Int) {
+        lock.lock(); defer { lock.unlock() }
+        return (width, height)
+    }
+
+    /// Copies `rect` (store coordinates) into `dest`, a buffer whose top-left is `origin` in store
+    /// coordinates. opaque: force the alpha byte to 0xFF (the 4th byte of XRGB surfaces is not alpha).
+    func blit(_ rect: CGRect, origin: CGPoint, to dest: UnsafeMutableRawPointer, destStride: Int,
+              destWidth: Int, destHeight: Int, opaque: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let pixels else { return }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            .intersection(CGRect(x: origin.x, y: origin.y, width: CGFloat(destWidth), height: CGFloat(destHeight)))
+        let r = rect.integral.intersection(bounds)
+        guard !r.isEmpty else { return }
+        let count = Int(r.width)
+        for row in Int(r.minY)..<Int(r.maxY) {
+            let src = pixels + row * width * 4 + Int(r.minX) * 4
+            let dst = dest + (row - Int(origin.y)) * destStride + (Int(r.minX) - Int(origin.x)) * 4
+            if opaque {
+                let s = src.assumingMemoryBound(to: UInt32.self)
+                let d = dst.assumingMemoryBound(to: UInt32.self)
+                for i in 0..<count { d[i] = s[i] | 0xFF00_0000 }
+            } else {
+                dst.copyMemory(from: src, byteCount: count * 4)
+            }
+        }
+    }
+
+    /// Whether the pixels in `rect` really use alpha: some opaque and some see-through pixels.
+    /// Windows draws drop shadows and rounded corners of menus and popups (Chrome's, Windows 11's)
+    /// as translucent pixels; drawn opaque they become a black frame. A surface whose alpha byte is
+    /// all 0 or all 0xFF looks the same either way, so only a mix counts. Samples the outer edge
+    /// (where shadows are) and a sparse grid, a few hundred pixels at most.
+    func usesAlpha(in rect: CGRect) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let pixels else { return false }
+        let r = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        guard r.width >= 4, r.height >= 4 else { return false }
+        var opaque = 0, clear = 0
+        func sample(_ x: Int, _ y: Int) {
+            let a = pixels.load(fromByteOffset: (y * width + x) * 4 + 3, as: UInt8.self)
+            if a == 0xFF { opaque += 1 } else { clear += 1 }
+        }
+        let x0 = Int(r.minX), y0 = Int(r.minY), x1 = Int(r.maxX) - 1, y1 = Int(r.maxY) - 1
+        let steps = 24
+        for i in 0...steps {
+            let x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps
+            sample(x, y0); sample(x, y1); sample(x0, y); sample(x1, y)
+            sample(x, y0 + 2); sample(x, y1 - 2); sample(x0 + 2, y); sample(x1 - 2, y)
+            for j in stride(from: 1, to: steps, by: 4) { sample(x, y0 + (y1 - y0) * j / steps) }
+        }
+        return opaque > 0 && clear > 0
+    }
+
     /// Copies the given desktop rectangle into a standalone image. alpha: the pixels carry per-pixel
     /// alpha (GFX ARGB surfaces of layered windows such as menu shadows); otherwise the 4th byte is unused.
     func image(of rect: CGRect, alpha: Bool = false) -> CGImage? {
@@ -195,7 +252,7 @@ final class FrameStore: @unchecked Sendable {
             return nil
         }
         // FreeRDP BGRX32/BGRA32 == little-endian XRGB/ARGB
-        let alphaInfo: CGImageAlphaInfo = alpha ? .first : .noneSkipFirst
+        let alphaInfo: CGImageAlphaInfo = alpha ? .premultipliedFirst : .noneSkipFirst
         let info = CGBitmapInfo(rawValue: alphaInfo.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: rowBytes,
                        space: colorSpace, bitmapInfo: info, provider: provider, decode: nil,
@@ -269,6 +326,8 @@ final class RDPSession {
         /// Displays in Windows screen coordinates (primary first, at 0,0). More than one
         /// makes the remote desktop span all of them.
         var monitors: [CGRect] = []
+        /// Offer H.264 so video arrives as a stream (Settings → Smooth video).
+        var smoothVideo = UserDefaults.standard.bool(forKey: SettingsWindowController.Key.smoothVideo)
     }
 
     /// Top-left of the remote virtual desktop in Windows screen coordinates. Window positions are
@@ -403,6 +462,7 @@ final class RDPSession {
         opts.desktopWidth = UInt32(options.desktopSize.width)
         opts.desktopHeight = UInt32(options.desktopSize.height)
         opts.displayScale = options.displayScale
+        opts.smoothVideo = options.smoothVideo
         opts.workAreaX = Int32(options.workArea.minX)
         opts.workAreaY = Int32(options.workArea.minY)
         opts.workAreaWidth = UInt32(options.workArea.width)

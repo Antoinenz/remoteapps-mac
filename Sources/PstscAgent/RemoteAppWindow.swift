@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import IOSurface
 import QuartzCore
 import PstscRDP
 
@@ -17,6 +18,14 @@ final class RemoteAppWindow: NSWindow {
     var hasFreshDesktopPixels = false
     /// While the user drags the window locally, server position updates must not move it.
     var isLocallyMoving = false
+    /// During a live resize the server's new sizes are taken in (so the content follows), but its
+    /// positions are not (the Mac frame is what the user is dragging).
+    private var isLiveResizing = false
+    /// When the last live size went out, and whether the server has answered it yet.
+    private var liveSentAt: CFTimeInterval = 0
+    private var liveAwaitingReply = false
+    /// How long the server takes to answer a size change (smoothed over drags), for automatic mode.
+    private static var resizeLatency: CFTimeInterval = 0
     /// Frame we reported after a local move; older server updates arriving meanwhile are ignored.
     private var reportedFrame: (frame: CGRect, until: Date)?
     /// The user finished dragging or resizing this window on the Mac.
@@ -28,6 +37,21 @@ final class RemoteAppWindow: NSWindow {
     private(set) var isPinned = false
     private var lastPaint: CFTimeInterval = 0
     private var deferredPaint: DispatchWorkItem?
+    private var loggedAlpha: Bool?
+    /// Times of recent server updates, to notice video or animation playing in the window.
+    private var updateTimes: [CFTimeInterval] = []
+    private var motionUntil: CFTimeInterval = 0
+
+    /// True while the window is updating like a playing video (12+ updates a second), and for a
+    /// few seconds after, so a short pause or buffering doesn't drop it back to throttled painting.
+    var isShowingMotion: Bool { CACurrentMediaTime() < motionUntil }
+
+    private func noteUpdate() {
+        let now = CACurrentMediaTime()
+        updateTimes.append(now)
+        updateTimes.removeAll { now - $0 > 1 }
+        if updateTimes.count >= 12 { motionUntil = now + 3 }
+    }
 
     init(info: RemoteWindowInfo, session: RDPSession) {
         remoteId = info.id
@@ -55,11 +79,20 @@ final class RemoteAppWindow: NSWindow {
     func update(_ info: RemoteWindowInfo) {
         // While the user drags locally, the window frame and the server's frame disagree; keeping
         // the old info means the surface crop still matches what is on screen.
+        if isLiveResizing {
+            if info.windowSize != self.info.windowSize, liveAwaitingReply {
+                liveAwaitingReply = false
+                let latency = CACurrentMediaTime() - liveSentAt
+                Self.resizeLatency = Self.resizeLatency == 0 ? latency : Self.resizeLatency * 0.7 + latency * 0.3
+            }
+            self.info = info
+            return
+        }
         if isLocallyMoving { return }
         self.info = info
         title = info.title
         level = info.isPopup ? .popUpMenu : (isPinned ? .floating : .normal)
-        hasShadow = !info.isLayered
+        hasShadow = !info.isLayered && !remoteView.showsAlpha
         if let reported = reportedFrame {
             if info.frame == reported.frame || Date() > reported.until {
                 reportedFrame = nil
@@ -75,11 +108,16 @@ final class RemoteAppWindow: NSWindow {
 
     /// Drags or resizes the window on the Mac until the mouse button is released and returns the
     /// new visible frame in desktop coordinates. type: 1–8 resize edges, 9 move (RAIL_WMSZ_*).
-    func trackLocalMoveSize(type: UInt16) -> CGRect {
+    /// live: called with the visible frame as it changes (live resizing). outline: leave the window
+    /// alone and drag an outline instead, applied on release (for slow connections).
+    func trackLocalMoveSize(type: UInt16, outline: Bool = false, live: ((CGRect) -> Void)? = nil) -> CGRect {
         let startMouse = NSEvent.mouseLocation
         let start = frame
         let minimum = NSSize(width: 120, height: 60)
+        let outlineWindow = outline ? ResizeOutlineWindow(frame: start) : nil
+        outlineWindow?.orderFront(nil)
         isLocallyMoving = true
+        var current = start
         trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: NSEvent.foreverDuration,
                     mode: .eventTracking) { event, stop in
             guard let event else { return }
@@ -100,14 +138,33 @@ final class RemoteAppWindow: NSWindow {
                     f.size.height = start.maxY - f.origin.y
                 }
             }
-            self.setFrame(f, display: false)
+            current = f
+            if let outlineWindow {
+                outlineWindow.setFrame(f, display: true)
+            } else {
+                self.setFrame(f, display: false)
+                live?(Self.desktopRect(forMacFrame: f))
+            }
             if event.type == .leftMouseUp { stop.pointee = true }
         }
+        outlineWindow?.orderOut(nil)
+        if outline { setFrame(current, display: false) }
         isLocallyMoving = false
         let desktop = Self.desktopRect(forMacFrame: frame)
         reportedFrame = (desktop, Date().addingTimeInterval(1.5))
         onFrameCommitted?(self)
         return desktop
+    }
+
+    /// The whole window (Windows' invisible resize borders included) for a visible frame, using
+    /// the border sizes from `info`.
+    private static func wholeRect(forVisible visible: CGRect, info: RemoteWindowInfo) -> CGRect {
+        let left = info.frame.minX - info.origin.x
+        let top = info.frame.minY - info.origin.y
+        let right = info.origin.x + info.windowSize.width - info.frame.maxX
+        let bottom = info.origin.y + info.windowSize.height - info.frame.maxY
+        return CGRect(x: visible.minX - left, y: visible.minY - top,
+                      width: visible.width + left + right, height: visible.height + top + bottom)
     }
 
     /// Resizes the window with a drag started on the Mac (the remote resize border is invisible and
@@ -117,17 +174,37 @@ final class RemoteAppWindow: NSWindow {
         guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
         let info = self.info
         // A window maximized in Windows refuses size changes. On a Mac any window edge resizes, so
-        // restore it first; the new frame sent after the drag then applies to the restored window.
+        // restore it first; the new frame then applies to the restored window.
         let wasMaximized = info.showState == RemoteWindowInfo.showMaximized
-        let visible = trackLocalMoveSize(type: type)
-        if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
-        let left = info.frame.minX - info.origin.x
-        let top = info.frame.minY - info.origin.y
-        let right = info.origin.x + info.windowSize.width - info.frame.maxX
-        let bottom = info.origin.y + info.windowSize.height - info.frame.maxY
-        let whole = CGRect(x: visible.minX - left, y: visible.minY - top,
-                           width: visible.width + left + right, height: visible.height + top + bottom)
-        session.moveWindow(remoteId, to: whole)
+        let style = ResizeStyle.current
+        let live = style == .live || (style == .automatic && Self.resizeLatency < ResizeStyle.slowLatency)
+        if live {
+            if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
+            isLiveResizing = true
+            liveAwaitingReply = false
+            var lastSent = CGRect.null
+            let visible = trackLocalMoveSize(type: type) { [weak self] visible in
+                guard let self else { return }
+                let now = CACurrentMediaTime()
+                // About 30 updates a second at most, and not while the server is still busy with
+                // the previous one (unless it has gone quiet), so slow links don't pile up work.
+                guard now - self.liveSentAt >= 1.0 / 30,
+                      !self.liveAwaitingReply || now - self.liveSentAt > 0.5 else { return }
+                let whole = Self.wholeRect(forVisible: visible, info: info)
+                guard whole != lastSent else { return }
+                lastSent = whole
+                self.liveSentAt = now
+                self.liveAwaitingReply = true
+                self.session.moveWindow(self.remoteId, to: whole)
+            }
+            isLiveResizing = false
+            session.moveWindow(remoteId, to: Self.wholeRect(forVisible: visible, info: info))
+        } else {
+            let visible = trackLocalMoveSize(type: type, outline: true)
+            if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
+            liveSentAt = CACurrentMediaTime()
+            session.moveWindow(remoteId, to: Self.wholeRect(forVisible: visible, info: info))
+        }
     }
 
     /// Uses the window's own GFX surface when the server sends one, else the shared desktop framebuffer.
@@ -135,6 +212,7 @@ final class RemoteAppWindow: NSWindow {
     /// last update inside the interval is not dropped: it is drawn once the interval is over, so
     /// a window never stays stuck on a half-drawn frame.
     func refresh(from session: RDPSession, minimumInterval: TimeInterval = 0) {
+        noteUpdate()
         if minimumInterval > 0 {
             let elapsed = CACurrentMediaTime() - lastPaint
             if elapsed < minimumInterval {
@@ -146,11 +224,15 @@ final class RemoteAppWindow: NSWindow {
         deferredPaint = nil
         lastPaint = CACurrentMediaTime()
         if let surface = session.surface(for: remoteId) {
-            // Windows draws its own rounded corners and shadows into ARGB surfaces (Chrome's
-            // bubbles, Windows 11 menus); drawn opaque, that area showed as a black frame.
-            let alpha = info.isLayered || surface.hasAlpha
+            // Windows draws its own rounded corners and shadows (Chrome's menus and bubbles,
+            // Windows 11 menus) as translucent pixels; the view finds out from the pixels themselves.
+            let alpha = remoteView.showSurface(surface, crop: info.surfaceCrop, forceAlpha: surface.hasAlpha)
             if alpha && hasShadow { hasShadow = false }
-            remoteView.showSurface(surface, crop: info.surfaceCrop, alpha: alpha)
+            if alpha != loggedAlpha {
+                loggedAlpha = alpha
+                // Shows in Save Diagnostics: which windows were drawn see-through, and why.
+                FileHandle.standardError.write(Data("[window] \(remoteId) see-through=\(alpha) argb=\(surface.hasAlpha) layered=\(info.isLayered) exStyle=0x\(String(info.extendedStyle, radix: 16))\n".utf8))
+            }
         } else {
             remoteView.show(session.frames.image(of: info.frame))
         }
@@ -284,6 +366,20 @@ final class RemoteContentView: NSView, NSTextInputClient {
     /// Crop the current image was built for; a change means the window/surface was resized.
     private var lastCrop: CGRect = .null
 
+    // GFX surfaces go straight to the GPU: two IOSurfaces take turns (one is shown while the other
+    // is written), each tracking what changed since it was last written. Only changed rows are
+    // copied, and Core Animation shows the surface without a CPU redraw, which keeps video smooth.
+    private let surfaceLayer = CALayer()
+    private var ioSurfaces: [IOSurface] = []
+    private var ioDirty: [CGRect] = [.null, .null]
+    private var ioIndex = 0
+    private var ioCrop: CGRect = .null
+    private var ioAlpha = false
+    /// Once a window's pixels showed real transparency it keeps it (until its size changes), so a
+    /// frame that happens to be all opaque doesn't flip it back and forth.
+    private var alphaSeen = false
+    var showsAlpha: Bool { ioAlpha && !surfaceLayer.isHidden }
+
     /// RemoteApp windows: the view sits where the remote window is, so map through screen coordinates.
     static let screenMapper: PointMapper = { point, view in
         guard let window = view.window else { return .zero }
@@ -296,6 +392,12 @@ final class RemoteContentView: NSView, NSTextInputClient {
         self.mapPoint = mapPoint
         super.init(frame: .zero)
         wantsLayer = true
+        surfaceLayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(),
+                                "hidden": NSNull(), "frame": NSNull()]
+        surfaceLayer.contentsGravity = .resize
+        surfaceLayer.magnificationFilter = .nearest
+        surfaceLayer.anchorPoint = .zero
+        surfaceLayer.isHidden = true
         cursorObserver = NotificationCenter.default.addObserver(forName: .remoteCursorChanged,
                                                                 object: nil, queue: .main) { [weak self] _ in
             guard let self, let window = self.window else { return }
@@ -317,6 +419,8 @@ final class RemoteContentView: NSView, NSTextInputClient {
         guard let image else { return }
         let started = CACurrentMediaTime()
         frameImage = image
+        surfaceLayer.isHidden = true
+        ioCrop = .null
         // A different pixel source (desktop framebuffer vs GFX surface) invalidates everything
         // painted before; a partial redraw would leave the old source visible around the damage.
         redrawWholeView = true
@@ -325,47 +429,83 @@ final class RemoteContentView: NSView, NSTextInputClient {
         PerfStats.shared.recordShow(CACurrentMediaTime() - started)
     }
 
-    /// Paints a GFX surface. The window keeps its backing store from frame to frame, so marking
-    /// just the changed rectangle makes Core Animation re-composite only that part; the full
-    /// window image is still current for exposure redraws.
-    func showSurface(_ store: FrameStore, crop: CGRect, alpha: Bool) {
+    /// Shows a GFX surface. `crop` is the visible part of the window in surface pixels. The
+    /// content keeps its natural size, pinned to the top-left: while a resize is under way the
+    /// old pixels stay sharp (never stretched) until the server sends the new size.
+    func showSurface(_ store: FrameStore, crop: CGRect, forceAlpha: Bool) -> Bool {
         let started = CACurrentMediaTime()
+        let crop = crop.integral
+        guard crop.width >= 1, crop.height >= 1 else { return false }
         let dirty = store.takeDirty()
-        let cropChanged = crop != lastCrop
-        // Frames with no new pixels (present, focus changes) must not rebuild or repaint anything.
-        if dirty.isNull && !cropChanged && !redrawWholeView && frameImage != nil { return }
-        guard let image = store.image(of: crop, alpha: alpha) else { return }
-        frameImage = image
-        lastCrop = crop
+        if crop.size != ioCrop.size { alphaSeen = false }
+        if !alphaSeen, forceAlpha || store.usesAlpha(in: crop) { alphaSeen = true }
+        let alpha = alphaSeen
+
+        if crop != ioCrop || ioSurfaces.isEmpty {
+            guard let a = Self.makeSurface(crop.size), let b = Self.makeSurface(crop.size) else { return false }
+            ioSurfaces = [a, b]
+            ioDirty = [crop, crop]
+            ioCrop = crop
+        } else if alpha != ioAlpha {
+            ioDirty = [crop, crop]
+        } else if dirty.isNull && !surfaceLayer.isHidden {
+            return alpha // nothing new
+        }
+        ioAlpha = alpha
+        for i in 0..<2 where !dirty.isNull { ioDirty[i] = ioDirty[i].union(dirty) }
+
+        let next = 1 - ioIndex
+        let target = ioSurfaces[next]
+        target.lock(options: [], seed: nil)
+        store.blit(ioDirty[next], origin: crop.origin, to: target.baseAddress, destStride: target.bytesPerRow,
+                   destWidth: target.width, destHeight: target.height, opaque: !alpha)
+        target.unlock(options: [], seed: nil)
+        ioDirty[next] = .null
+        ioIndex = next
 
         let s = DisplayScale.value
-        let r = dirty.integral.intersection(crop)
-        // The view may still be at the old size while the server reports a new surface, and
-        // layered windows blend, so a partial repaint is only safe at matching sizes and opaque.
-        let sizeMatches = abs(crop.width / s - bounds.width) < 0.5 && abs(crop.height / s - bounds.height) < 0.5
-        if redrawWholeView || alpha || cropChanged || !sizeMatches || r.isEmpty
-            || r.width * r.height >= crop.width * crop.height * 0.5 {
-            redrawWholeView = false
+        let size = NSSize(width: crop.width / s, height: crop.height / s)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if surfaceLayer.superlayer !== layer { layer?.addSublayer(surfaceLayer) }
+        surfaceLayer.isHidden = false
+        surfaceLayer.isOpaque = !alpha
+        surfaceLayer.contentsScale = s
+        surfaceLayer.frame = CGRect(x: 0, y: bounds.height - size.height, width: size.width, height: size.height)
+        surfaceLayer.contents = target
+        CATransaction.commit()
+        if frameImage != nil {
+            frameImage = nil
             needsDisplay = true
-        } else {
-            // Remote pixels count from the top; the view's own coordinates count from the bottom.
-            let local = r.offsetBy(dx: -crop.minX, dy: -crop.minY)
-            setNeedsDisplay(NSRect(x: local.minX / s, y: crop.height / s - (local.minY + local.height) / s,
-                                   width: local.width / s, height: local.height / s))
         }
         PerfStats.shared.recordShow(CACurrentMediaTime() - started)
+        PerfStats.shared.recordPresented()
+        return alpha
+    }
+
+    private static func makeSurface(_ size: CGSize) -> IOSurface? {
+        IOSurface(properties: [.width: Int(size.width), .height: Int(size.height), .bytesPerElement: 4,
+                               .pixelFormat: 0x4247_5241 /* 'BGRA' */])
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        // Keep the surface pinned to the top-left while the window changes size.
+        if !surfaceLayer.isHidden {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            surfaceLayer.frame.origin = CGPoint(x: 0, y: newSize.height - surfaceLayer.frame.height)
+            CATransaction.commit()
+        }
         redrawWholeView = true
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let image = frameImage, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         // Replace pixels instead of blending over them: the old frame is still underneath.
         ctx.clear(dirtyRect)
+        guard let image = frameImage else { return } // a GFX surface layer shows the window instead
         ctx.interpolationQuality = .none
         ctx.draw(image, in: bounds)
         PerfStats.shared.recordPresented()
@@ -608,5 +748,51 @@ final class RemoteContentView: NSView, NSTextInputClient {
         if event.modifierFlags.contains(.command) && event.keyCode == KeyboardBridge.keyQ { return false }
         KeyboardBridge.shared.key(event, down: true, session: session)
         return true
+    }
+}
+
+/// How windows behave while the user drags one of their edges.
+enum ResizeStyle: String, CaseIterable {
+    /// Live, unless the server is slow to answer size changes.
+    case automatic
+    /// The remote window follows the drag.
+    case live
+    /// Only an outline follows the drag; the window changes once the mouse is released.
+    case outline
+
+    static let defaultsKey = "resizeStyle"
+    /// Above this answer time, automatic mode uses an outline.
+    static let slowLatency: CFTimeInterval = 0.25
+
+    static var current: ResizeStyle {
+        UserDefaults.standard.string(forKey: defaultsKey).flatMap(ResizeStyle.init(rawValue:)) ?? .automatic
+    }
+
+    var title: String {
+        switch self {
+        case .automatic: return L("Automatic")
+        case .live: return L("Live")
+        case .outline: return L("Outline Only")
+        }
+    }
+}
+
+/// The frame Windows Server draws while you resize with "show window contents" off.
+final class ResizeOutlineWindow: NSWindow {
+    init(frame: NSRect) {
+        super.init(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        level = .popUpMenu
+        isReleasedWhenClosed = false
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.borderWidth = 3
+        view.layer?.cornerRadius = 8
+        view.layer?.borderColor = NSColor.controlAccentColor.cgColor
+        view.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.08).cgColor
+        contentView = view
     }
 }

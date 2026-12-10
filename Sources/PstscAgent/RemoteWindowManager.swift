@@ -149,6 +149,9 @@ final class RemoteWindowManager: NSObject, NSWindowDelegate {
     /// not in the tracker yet falls back to its window title, so the setting still applies.
     private func paintInterval(for window: RemoteAppWindow) -> TimeInterval {
         let key = profileKey?(window.remoteId) ?? window.info.title
+        // Video playing in a window in the background (a browser tab, a player) stays smooth,
+        // unless the user chose power saving for that program.
+        if window.isShowingMotion && AppProfile.mode(for: key) != .eco { return 0 }
         return AppProfile.interval(for: key, isFocused: window.isKeyWindow)
     }
 

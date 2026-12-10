@@ -252,6 +252,28 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
     "Automatic (recommended)": {
       "extractionState": "manual",
       "localizations": {
@@ -271,6 +293,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动（推荐）"
+          }
+        }
+      }
+    },
+    "Automatic resizes live, and shows only an outline while dragging when the connection is slow.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「自動」ではライブでサイズ変更し、接続が遅いときはドラッグ中に枠線だけを表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동은 실시간으로 크기를 조절하며, 연결이 느리면 드래그하는 동안 윤곽선만 표시합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“自动”会实时调整大小；连接较慢时，拖动过程中只显示轮廓。"
           }
         }
       }
@@ -1694,6 +1738,28 @@
         }
       }
     },
+    "Live": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时"
+          }
+        }
+      }
+    },
     "Look for Windows PCs on this network and on Tailscale": {
       "localizations": {
         "ja": {
@@ -2356,6 +2422,28 @@
         }
       }
     },
+    "Outline Only": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "枠線のみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "윤곽선만"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅轮廓"
+          }
+        }
+      }
+    },
     "Password": {
       "extractionState": "manual",
       "localizations": {
@@ -2903,6 +2991,28 @@
         }
       }
     },
+    "Resizing windows:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウインドウのサイズ変更:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "윈도우 크기 조절:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整窗口大小："
+          }
+        }
+      }
+    },
     "Restart Now": {
       "extractionState": "manual",
       "localizations": {
@@ -3362,6 +3472,50 @@
         }
       }
     },
+    "Settings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置…"
+          }
+        }
+      }
+    },
     "Share Mac Clipboard (Text)": {
       "extractionState": "manual",
       "localizations": {
@@ -3588,6 +3742,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "流畅（视频/动画）"
+          }
+        }
+      }
+    },
+    "Smooth video (H.264)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なめらかなビデオ（H.264）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "부드러운 비디오(H.264)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流畅视频（H.264）"
           }
         }
       }
@@ -4188,6 +4364,28 @@
         }
       }
     },
+    "Video:": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオ:"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비디오:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频："
+          }
+        }
+      }
+    },
     "Waiting": {
       "extractionState": "manual",
       "localizations": {
@@ -4322,6 +4520,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Windows 开始菜单"
+          }
+        }
+      }
+    },
+    "Windows sends at most 30 frames a second unless smooth-video.reg (in the remote folder of the repository) is imported on the PC.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCで smooth-video.reg（リポジトリの remote フォルダ内）を読み込まない限り、Windows は毎秒最大30フレームしか送信しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC에서 smooth-video.reg(저장소의 remote 폴더에 있음)를 가져오지 않으면 Windows는 초당 최대 30프레임만 보냅니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除非在电脑上导入 smooth-video.reg（位于仓库的 remote 文件夹中），否则 Windows 每秒最多只发送 30 帧。"
+          }
+        }
+      }
+    },
+    "Windows sends video and animation as an H.264 stream instead of still pictures. Turn this off if video looks wrong. Applies from the next connection.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows はビデオやアニメーションを静止画ではなく H.264 ストリームとして送信します。表示がおかしい場合はオフにしてください。次回の接続から適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows가 비디오와 애니메이션을 정지 이미지 대신 H.264 스트림으로 보냅니다. 비디오가 이상하게 보이면 끄세요. 다음 연결부터 적용됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows 会将视频和动画作为 H.264 流发送，而不是静态图片。如果视频显示异常，请关闭此项。从下次连接起生效。"
           }
         }
       }
