@@ -114,9 +114,13 @@ final class RemoteAppWindow: NSWindow {
     /// sits outside this window, so it cannot be grabbed), then tells the server the new frame.
     /// type: 1–8 resize edges, same RAIL_WMSZ_* values the server uses.
     func beginLocalResize(type: UInt16) {
-        guard info.showState != 3, NSEvent.pressedMouseButtons & 1 != 0 else { return }
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return }
         let info = self.info
+        // A window maximized in Windows refuses size changes. On a Mac any window edge resizes, so
+        // restore it first; the new frame sent after the drag then applies to the restored window.
+        let wasMaximized = info.showState == RemoteWindowInfo.showMaximized
         let visible = trackLocalMoveSize(type: type)
+        if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
         let left = info.frame.minX - info.origin.x
         let top = info.frame.minY - info.origin.y
         let right = info.origin.x + info.windowSize.width - info.frame.maxX
@@ -266,7 +270,7 @@ final class RemoteContentView: NSView, NSTextInputClient {
     private var scrollRemainderX: CGFloat = 0
     private var scrollRemainderY: CGFloat = 0
     /// Thickness of the Mac-side resize band inside each window edge.
-    private static let resizeBand: CGFloat = 6
+    private static let resizeBand: CGFloat = 8
     /// Text the Mac input method is composing right now (nil when not composing).
     private var markedText: NSMutableAttributedString?
     /// Screen point of the last click: where the IME candidate window should appear, since the
@@ -405,6 +409,13 @@ final class RemoteContentView: NSView, NSTextInputClient {
         let right = p.x > bounds.width - band
         let bottom = p.y < band
         let top = p.y > bounds.height - band
+        // Corners are easier to grab: twice the band along both edges.
+        let nearLeft = p.x < band * 2, nearRight = p.x > bounds.width - band * 2
+        let nearBottom = p.y < band * 2, nearTop = p.y > bounds.height - band * 2
+        if (left || top) && nearLeft && nearTop { return 4 }
+        if (right || top) && nearRight && nearTop { return 5 }
+        if (left || bottom) && nearLeft && nearBottom { return 7 }
+        if (right || bottom) && nearRight && nearBottom { return 8 }
         switch (left, right, top, bottom) {
         case (true, _, true, _): return 4
         case (_, true, true, _): return 5
@@ -423,14 +434,38 @@ final class RemoteContentView: NSView, NSTextInputClient {
         // Base cursor: whatever shape the remote side last set. Edge rects below override it.
         addCursorRect(bounds, cursor: RemoteCursorStore.shared.cursor)
         let band = Self.resizeBand
-        addCursorRect(NSRect(x: 0, y: 0, width: band, height: bounds.height), cursor: .resizeLeftRight)
-        addCursorRect(NSRect(x: bounds.width - band, y: 0, width: band, height: bounds.height), cursor: .resizeLeftRight)
-        addCursorRect(NSRect(x: 0, y: 0, width: bounds.width, height: band), cursor: .resizeUpDown)
-        addCursorRect(NSRect(x: 0, y: bounds.height - band, width: bounds.width, height: band), cursor: .resizeUpDown)
-        addCursorRect(NSRect(x: 0, y: 0, width: band, height: band), cursor: .crosshair)
-        addCursorRect(NSRect(x: bounds.width - band, y: 0, width: band, height: band), cursor: .crosshair)
-        addCursorRect(NSRect(x: 0, y: bounds.height - band, width: band, height: band), cursor: .crosshair)
-        addCursorRect(NSRect(x: bounds.width - band, y: bounds.height - band, width: band, height: band), cursor: .crosshair)
+        let w = bounds.width, h = bounds.height
+        // Edges first, then corners on top (later rects win where they overlap).
+        let rects: [(NSRect, NSCursor)] = [
+            (NSRect(x: 0, y: 0, width: band, height: h), Self.resizeCursor(.left, fallback: .resizeLeftRight)),
+            (NSRect(x: w - band, y: 0, width: band, height: h), Self.resizeCursor(.right, fallback: .resizeLeftRight)),
+            (NSRect(x: 0, y: 0, width: w, height: band), Self.resizeCursor(.bottom, fallback: .resizeUpDown)),
+            (NSRect(x: 0, y: h - band, width: w, height: band), Self.resizeCursor(.top, fallback: .resizeUpDown)),
+            (NSRect(x: 0, y: 0, width: band * 2, height: band * 2), Self.resizeCursor(.bottomLeft, fallback: .crosshair)),
+            (NSRect(x: w - band * 2, y: 0, width: band * 2, height: band * 2), Self.resizeCursor(.bottomRight, fallback: .crosshair)),
+            (NSRect(x: 0, y: h - band * 2, width: band * 2, height: band * 2), Self.resizeCursor(.topLeft, fallback: .crosshair)),
+            (NSRect(x: w - band * 2, y: h - band * 2, width: band * 2, height: band * 2), Self.resizeCursor(.topRight, fallback: .crosshair)),
+        ]
+        for (rect, cursor) in rects { addCursorRect(rect, cursor: cursor) }
+    }
+
+    private enum Edge { case left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight }
+
+    /// The system's own window-resize cursors (macOS 15+), so edges and corners look like any Mac window.
+    private static func resizeCursor(_ edge: Edge, fallback: NSCursor) -> NSCursor {
+        guard #available(macOS 15.0, *) else { return fallback }
+        let position: NSCursor.FrameResizePosition
+        switch edge {
+        case .left: position = .left
+        case .right: position = .right
+        case .top: position = .top
+        case .bottom: position = .bottom
+        case .topLeft: position = .topLeft
+        case .topRight: position = .topRight
+        case .bottomLeft: position = .bottomLeft
+        case .bottomRight: position = .bottomRight
+        }
+        return NSCursor.frameResize(position: position, directions: .all)
     }
 
     override func mouseUp(with event: NSEvent) { session.mouseButton(PSTSC_MOUSE_LEFT, down: false, at: desktopPoint(event)) }
