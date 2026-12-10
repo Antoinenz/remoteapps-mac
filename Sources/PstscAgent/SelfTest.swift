@@ -96,7 +96,8 @@ enum SelfTest {
         if let screen = NSScreen.screens.first {
             let far = NSRect(x: screen.frame.maxX + 5000, y: screen.frame.maxY + 5000, width: 800, height: 600)
             let fixed = WindowLayoutStore.pullIntoView(far)
-            if !screen.visibleFrame.intersects(fixed) {
+            // It goes to the nearest display, which need not be the first one.
+            if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(fixed) }) {
                 failures.append("an off-screen window was not pulled back: \(fixed)")
             }
             let inside = NSRect(x: screen.visibleFrame.minX + 40, y: screen.visibleFrame.minY + 40,
