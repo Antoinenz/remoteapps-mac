@@ -679,8 +679,10 @@ final class RemoteContentView: NSView, NSTextInputClient {
 
     override func scrollWheel(with event: NSEvent) {
         let p = desktopPoint(event)
-        // Windows: 120 units per notch. Trackpads report points, wheels report lines.
-        let scale: CGFloat = event.hasPreciseScrollingDeltas ? 4 : 40
+        // Windows: 120 units per notch, which scrolls 3 lines, about 100 points (at any display
+        // scale, since apps scale lines with DPI). Trackpads report points (already accelerated
+        // by macOS), wheels report lines.
+        let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1.2 : 40
         scrollRemainderY += event.scrollingDeltaY * scale
         scrollRemainderX += -event.scrollingDeltaX * scale
         let dy = Int(scrollRemainderY), dx = Int(scrollRemainderX)

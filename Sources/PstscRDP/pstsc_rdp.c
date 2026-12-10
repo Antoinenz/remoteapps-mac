@@ -1529,15 +1529,17 @@ void pstsc_mouse_wheel(PstscClient* client, bool horizontal, int32_t delta, int3
 	if (!input || delta == 0)
 		return;
 
-	/* Rotation is a 9-bit two's complement value; bit 8 doubles as the negative flag. */
-	if (delta > 255)
-		delta = 255;
-	if (delta < -255)
-		delta = -255;
-	UINT16 flags = horizontal ? PTR_FLAGS_HWHEEL : PTR_FLAGS_WHEEL;
-	flags |= (UINT16)(delta & WheelRotationMask);
-	(void)freerdp_input_send_mouse_event(input, flags, clamp_coord(x), clamp_coord(y));
-}
+	/* Rotation is a 9-bit two's complement value; bit 8 doubles as the negative flag. A fast
+	 * flick can be larger than one event holds, so it is sent in pieces instead of cut off. */
+	while (delta != 0)
+	{
+		const int32_t part = delta > 255 ? 255 : (delta < -255 ? -255 : delta);
+		UINT16 flags = horizontal ? PTR_FLAGS_HWHEEL : PTR_FLAGS_WHEEL;
+		flags |= (UINT16)(part & WheelRotationMask);
+		if (!freerdp_input_send_mouse_event(input, flags, clamp_coord(x), clamp_coord(y)))
+			break;
+		delta -= part;
+	}
 }
 
 void pstsc_key(PstscClient* client, uint16_t macKeyCode, bool down)
