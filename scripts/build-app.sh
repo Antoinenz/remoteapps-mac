@@ -13,6 +13,10 @@ deps="build/deps/freerdp"
 swift build -c release
 bin="$(swift build -c release --show-bin-path)"
 
+# Version: the VERSION file (what users see); build number: the commit count (always grows).
+version="$(tr -d '[:space:]' < VERSION)"
+build="$(git rev-list --count HEAD 2>/dev/null || echo 0)"
+
 app="build/remoteapps.app"
 rm -rf build/kkguai.app
 rm -rf "$app"
@@ -44,7 +48,7 @@ xcrun actool Resources/AppIcon.icon --compile "$app/Contents/Resources" --platfo
     --output-partial-info-plist build/AppIcon-partial.plist >/dev/null
 rm -f build/AppIcon-partial.plist
 
-cat > "$app/Contents/Info.plist" <<'PLIST'
+cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -57,8 +61,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.4.0</string>
-	<key>CFBundleVersion</key><string>18</string>
+	<key>CFBundleShortVersionString</key><string>$version</string>
+	<key>CFBundleVersion</key><string>$build</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -87,7 +91,7 @@ echo "Signing with: $SIGN_ID"
 codesign --force --sign "$SIGN_ID" "$frameworks"/*.dylib >/dev/null
 codesign --force --sign "$SIGN_ID" "$app" >/dev/null
 
-[ "${1:-}" = "--no-install" ] && { echo "Built: $app"; exit 0; }
+[ "${1:-}" = "--no-install" ] && { echo "Built: $app ($version, build $build)"; exit 0; }
 # The app was called kkguai before; its settings, passwords and launchers move over on first launch.
 if [ -d "/Applications/kkguai.app" ]; then
     osascript -e 'quit app id "com.pstsc.agent"' >/dev/null 2>&1 || true

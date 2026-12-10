@@ -46,7 +46,12 @@ Don't open port 3389 to the internet.
 
 ## Install on the Mac
 
-macOS 14 or later, Apple Silicon. There are no releases of this fork yet, so build it:
+macOS 14 or later, Apple Silicon. Download the DMG from
+[Releases](https://github.com/Antoinenz/remoteapps-mac/releases/latest) and drag remoteapps to
+Applications. It isn't notarized by Apple, so the first time, right-click it and choose Open.
+After that it updates itself (remoteapps → Check for Updates…).
+
+Or build it yourself:
 
 ```bash
 git clone https://github.com/Antoinenz/remoteapps-mac.git
@@ -66,6 +71,13 @@ Then open remoteapps, enter the PC's address, user name and password, and pick p
 See [docs/troubleshooting.md](docs/troubleshooting.md). Logs are in `~/Library/Logs/remoteapps/`,
 and **Save Diagnostics…** in the app menu packs them up (no passwords). Report problems with
 **Report an Issue…**, or on [GitHub](https://github.com/Antoinenz/remoteapps-mac/issues).
+
+## Releases
+
+Changes are listed in [CHANGELOG.md](CHANGELOG.md). To publish one, move the notes under a new
+version heading there and run `scripts/release.sh 1.2.3`: it builds, checks, tags and uploads the
+DMG the in-app updater installs. The version lives in `VERSION`; the build number is the commit
+count.
 
 ## Credits
 

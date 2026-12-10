@@ -24,8 +24,8 @@ hdiutil create -quiet -volname "remoteapps" -srcfolder "$STAGE" -ov -format UDZO
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
 
 # Same identity as the app, so the disk image itself verifies cleanly.
-SIGN_ID="remoteapps Self-Signed"
-if security find-identity -v -p codesigning 2>/dev/null | grep -qF "$SIGN_ID"; then
+SIGN_ID="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+if [ -n "$SIGN_ID" ]; then
 	codesign --force --sign "$SIGN_ID" "$DMG" >/dev/null
 fi
 
