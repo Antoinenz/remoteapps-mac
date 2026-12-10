@@ -65,8 +65,21 @@ PLIST
 # A stable identity matters: an ad-hoc signature changes with every build, so macOS treats each
 # rebuild as a new app and asks for the login password before handing over the saved RDP password.
 # With a fixed certificate the Keychain "Always Allow" answer keeps working across builds.
-SIGN_ID="kkguai Self-Signed"
-security find-identity -v -p codesigning 2>/dev/null | grep -qF "$SIGN_ID" || SIGN_ID="-"
+# Picks, in order: KKGUAI_SIGN_ID, a "kkguai Self-Signed" certificate, the first Apple Development
+# certificate (a free Apple ID in Xcode gives one), and ad-hoc as a last resort.
+identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+if [ -n "${KKGUAI_SIGN_ID:-}" ]; then
+    SIGN_ID="$KKGUAI_SIGN_ID"
+elif grep -qF "kkguai Self-Signed" <<<"$identities"; then
+    SIGN_ID="kkguai Self-Signed"
+elif dev_id="$(grep -o '"Apple Development: [^"]*"' <<<"$identities" | head -1 | tr -d '"')" && [ -n "$dev_id" ]; then
+    SIGN_ID="$dev_id"
+else
+    SIGN_ID="-"
+    echo "warning: no signing certificate found; signing ad-hoc, so macOS will ask again for the" >&2
+    echo "         saved password after every rebuild. Sign in to Xcode with an Apple ID to fix this." >&2
+fi
+echo "Signing with: $SIGN_ID"
 
 codesign --force --sign "$SIGN_ID" "$frameworks"/*.dylib >/dev/null
 codesign --force --sign "$SIGN_ID" "$app" >/dev/null
