@@ -152,7 +152,11 @@ final class RemoteWindowManager: NSObject, NSWindowDelegate {
         // Video playing in a window in the background (a browser tab, a player) stays smooth,
         // unless the user chose power saving for that program.
         if window.isShowingMotion && AppProfile.mode(for: key) != .eco { return 0 }
-        return AppProfile.interval(for: key, isFocused: window.isKeyWindow)
+        // Menus, dropdowns and tooltips are never the key window but are what the user is
+        // looking at; so is every remote window while remoteapps is the active app. Throttling
+        // them made menus and hover effects lag behind the mouse.
+        let inUse = window.isKeyWindow || window.info.isPopup || NSApp.isActive
+        return AppProfile.interval(for: key, isFocused: inUse)
     }
 
     /// Whether Explorer runs as the shell in this session (needed for the Start menu).
