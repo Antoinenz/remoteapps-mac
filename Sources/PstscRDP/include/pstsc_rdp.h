@@ -158,6 +158,10 @@ typedef struct
 	uint64_t copyMicros;     /* time spent handing pixels to the app */
 	uint32_t averageRTT;     /* ms, as measured by the server (0 = unknown) */
 	uint32_t bandwidthKbps;  /* as measured by the server (0 = unknown) */
+	/* Per codec id (RDPGFX_CODECID_*, 15 = anything higher): updates, decode time, bytes. */
+	uint64_t codecCount[16];
+	uint64_t codecMicros[16];
+	uint64_t codecBytes[16];
 } PstscStats;
 void pstsc_client_take_stats(PstscClient* client, PstscStats* stats);
 void pstsc_client_free(PstscClient* client);

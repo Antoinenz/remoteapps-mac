@@ -128,6 +128,9 @@ struct PstscClient
 	atomic_uint_fast64_t statOtherCommands;
 	atomic_uint_fast64_t statCommandBytes;
 	atomic_uint_fast64_t statCopyMicros;
+	atomic_uint_fast64_t statCodecCount[16];
+	atomic_uint_fast64_t statCodecMicros[16];
+	atomic_uint_fast64_t statCodecBytes[16];
 };
 
 typedef struct
@@ -663,6 +666,16 @@ static uint64_t now_micros(void)
 	return winpr_GetTickCount64NS() / 1000;
 }
 
+/* Logs what the server agreed to (version and flags, e.g. whether H.264 is allowed). */
+static UINT on_caps_confirm(RdpgfxClientContext* gfx, const RDPGFX_CAPS_CONFIRM_PDU* confirm)
+{
+	if (confirm && confirm->capsSet)
+		fprintf(stderr, "[pstsc] graphics: server chose version 0x%05x flags 0x%x\n",
+		        (unsigned)confirm->capsSet->version, (unsigned)confirm->capsSet->flags);
+	(void)gfx;
+	return CHANNEL_RC_OK;
+}
+
 /* GFX frame timing: from the server's StartFrame to the end of decoding and drawing it, which
  * is also when FreeRDP acknowledges the frame (the server waits for acknowledgements before
  * sending more, so slow decoding shows up as latency). */
@@ -705,8 +718,17 @@ static UINT on_surface_command(RdpgfxClientContext* gfx, const RDPGFX_SURFACE_CO
 		atomic_fetch_add(video ? &client->statVideoCommands : &client->statOtherCommands, 1);
 		atomic_fetch_add(&client->statCommandBytes, cmd->length);
 	}
-	return client && client->gfxSurfaceCommand ? client->gfxSurfaceCommand(gfx, cmd)
-	                                           : CHANNEL_RC_OK;
+	const uint64_t started = now_micros();
+	const UINT rc = client && client->gfxSurfaceCommand ? client->gfxSurfaceCommand(gfx, cmd)
+	                                                    : CHANNEL_RC_OK;
+	if (client && cmd)
+	{
+		const size_t codec = cmd->codecId < 16 ? cmd->codecId : 15;
+		atomic_fetch_add(&client->statCodecCount[codec], 1);
+		atomic_fetch_add(&client->statCodecMicros[codec], now_micros() - started);
+		atomic_fetch_add(&client->statCodecBytes[codec], cmd->length);
+	}
+	return rc;
 }
 
 void pstsc_client_take_stats(PstscClient* client, PstscStats* stats)
@@ -721,6 +743,12 @@ void pstsc_client_take_stats(PstscClient* client, PstscStats* stats)
 	stats->otherCommands = atomic_exchange(&client->statOtherCommands, 0);
 	stats->commandBytes = atomic_exchange(&client->statCommandBytes, 0);
 	stats->copyMicros = atomic_exchange(&client->statCopyMicros, 0);
+	for (size_t i = 0; i < 16; i++)
+	{
+		stats->codecCount[i] = atomic_exchange(&client->statCodecCount[i], 0);
+		stats->codecMicros[i] = atomic_exchange(&client->statCodecMicros[i], 0);
+		stats->codecBytes[i] = atomic_exchange(&client->statCodecBytes[i], 0);
+	}
 	rdpContext* context = client->context;
 	if (context && context->autodetect)
 	{
@@ -896,6 +924,8 @@ static void on_channel_connected(void* context, const ChannelConnectedEventArgs*
 			gfx->EndFrame = on_end_frame;
 			client->gfxSurfaceCommand = gfx->SurfaceCommand;
 			gfx->SurfaceCommand = on_surface_command;
+			if (!gfx->CapsConfirm)
+				gfx->CapsConfirm = on_caps_confirm;
 		}
 	}
 }
@@ -1507,6 +1537,7 @@ void pstsc_mouse_wheel(PstscClient* client, bool horizontal, int32_t delta, int3
 	UINT16 flags = horizontal ? PTR_FLAGS_HWHEEL : PTR_FLAGS_WHEEL;
 	flags |= (UINT16)(delta & WheelRotationMask);
 	(void)freerdp_input_send_mouse_event(input, flags, clamp_coord(x), clamp_coord(y));
+}
 }
 
 void pstsc_key(PstscClient* client, uint16_t macKeyCode, bool down)

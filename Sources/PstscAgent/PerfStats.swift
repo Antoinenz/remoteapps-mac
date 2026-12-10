@@ -182,6 +182,22 @@ final class PerfStats {
                 c.videoCommands, c.otherCommands, Double(c.commandBytes) / 5.0 / 1_048_576,
                 c.averageRTT, Double(c.bandwidthKbps) / 1000)
             fputs(gfx, stderr)
+            // Which kinds of pictures the server sent and how long each took to decode.
+            let names = [0: "raw", 3: "remotefx", 8: "clear", 9: "progressive", 10: "planar", 11: "avc420",
+                         12: "alpha", 13: "progressive2", 14: "avc444", 15: "avc444v2"]
+            var codecs = withUnsafeBytes(of: c.codecCount) { Array($0.bindMemory(to: UInt64.self)) }
+                .enumerated().filter { $0.element > 0 }.map { $0.offset }
+            let micros = withUnsafeBytes(of: c.codecMicros) { Array($0.bindMemory(to: UInt64.self)) }
+            let bytes = withUnsafeBytes(of: c.codecBytes) { Array($0.bindMemory(to: UInt64.self)) }
+            let counts = withUnsafeBytes(of: c.codecCount) { Array($0.bindMemory(to: UInt64.self)) }
+            codecs.sort { micros[$0] > micros[$1] }
+            if !codecs.isEmpty {
+                let parts = codecs.map { i in
+                    String(format: "%@=%llu/%.0fms/%.0fKB", names[i] ?? "codec\(i)", counts[i],
+                           Double(micros[i]) / 1000, Double(bytes[i]) / 1024)
+                }
+                fputs("[stats] codecs (updates/decode time/size): " + parts.joined(separator: " ") + "\n", stderr)
+            }
         }
     }
 }
