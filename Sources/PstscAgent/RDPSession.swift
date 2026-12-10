@@ -198,21 +198,17 @@ final class FrameStore: @unchecked Sendable {
         }
     }
 
-    /// Whether the pixels in `rect` really use alpha: some opaque and some see-through pixels.
-    /// Windows draws drop shadows and rounded corners of menus and popups (Chrome's, Windows 11's)
-    /// as translucent pixels; drawn opaque they become a black frame. A surface whose alpha byte is
-    /// all 0 or all 0xFF looks the same either way, so only a mix counts. Samples the outer edge
-    /// (where shadows are) and a sparse grid, a few hundred pixels at most.
-    func usesAlpha(in rect: CGRect) -> Bool {
+    /// Whether every sampled pixel in `rect` has alpha 0, i.e. the 4th byte carries no alpha at
+    /// all. Samples the outer edge and a sparse grid, a few hundred pixels at most.
+    func alphaIsBlank(in rect: CGRect) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard let pixels else { return false }
         let r = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         guard r.width >= 4, r.height >= 4 else { return false }
-        var opaque = 0, clear = 0
+        var nonZero = 0
         func sample(_ x: Int, _ y: Int) {
-            let a = pixels.load(fromByteOffset: (y * width + x) * 4 + 3, as: UInt8.self)
-            if a == 0xFF { opaque += 1 } else { clear += 1 }
+            if pixels.load(fromByteOffset: (y * width + x) * 4 + 3, as: UInt8.self) != 0 { nonZero += 1 }
         }
         let x0 = Int(r.minX), y0 = Int(r.minY), x1 = Int(r.maxX) - 1, y1 = Int(r.maxY) - 1
         let steps = 24
@@ -222,7 +218,7 @@ final class FrameStore: @unchecked Sendable {
             sample(x, y0 + 2); sample(x, y1 - 2); sample(x0 + 2, y); sample(x1 - 2, y)
             for j in stride(from: 1, to: steps, by: 4) { sample(x, y0 + (y1 - y0) * j / steps) }
         }
-        return opaque > 0 && clear > 0
+        return nonZero == 0
     }
 
     /// Copies the given desktop rectangle into a standalone image. alpha: the pixels carry per-pixel

@@ -92,7 +92,7 @@ final class RemoteAppWindow: NSWindow {
         self.info = info
         title = info.title
         level = info.isPopup ? .popUpMenu : (isPinned ? .floating : .normal)
-        hasShadow = !info.isLayered && !remoteView.showsAlpha
+        hasShadow = !info.isLayered && !info.isPopup
         if let reported = reportedFrame {
             if info.frame == reported.frame || Date() > reported.until {
                 reportedFrame = nil
@@ -227,7 +227,8 @@ final class RemoteAppWindow: NSWindow {
             // Windows draws its own rounded corners and shadows (Chrome's menus and bubbles,
             // Windows 11 menus) as translucent pixels; the view finds out from the pixels themselves.
             let alpha = remoteView.showSurface(surface, crop: info.surfaceCrop, forceAlpha: surface.hasAlpha)
-            if alpha && hasShadow { hasShadow = false }
+            // Popups (menus, tooltips) draw their own shadow; a Mac shadow around it looked doubled.
+            if (info.isPopup || info.isLayered) && hasShadow { hasShadow = false }
             if alpha != loggedAlpha {
                 loggedAlpha = alpha
                 // Shows in Save Diagnostics: which windows were drawn see-through, and why.
@@ -375,9 +376,13 @@ final class RemoteContentView: NSView, NSTextInputClient {
     private var ioIndex = 0
     private var ioCrop: CGRect = .null
     private var ioAlpha = false
-    /// Once a window's pixels showed real transparency it keeps it (until its size changes), so a
-    /// frame that happens to be all opaque doesn't flip it back and forth.
-    private var alphaSeen = false
+    /// Remote windows are drawn with their alpha from the very first frame: in RemoteApp mode the
+    /// surfaces carry real transparency (menu shadows, rounded corners), and switching to it
+    /// after the first frame showed as a black flash. Only a window whose pixels stay fully
+    /// transparent while it updates (alpha byte unused) is drawn opaque instead.
+    private var blankAlphaFrames = 0
+    private var alphaUnused = false
+    private static let blankFramesBeforeOpaque = 12
     var showsAlpha: Bool { ioAlpha && !surfaceLayer.isHidden }
 
     /// RemoteApp windows: the view sits where the remote window is, so map through screen coordinates.
@@ -437,9 +442,15 @@ final class RemoteContentView: NSView, NSTextInputClient {
         let crop = crop.integral
         guard crop.width >= 1, crop.height >= 1 else { return false }
         let dirty = store.takeDirty()
-        if crop.size != ioCrop.size { alphaSeen = false }
-        if !alphaSeen, forceAlpha || store.usesAlpha(in: crop) { alphaSeen = true }
-        let alpha = alphaSeen
+        if !alphaUnused && !forceAlpha && !dirty.isNull {
+            if store.alphaIsBlank(in: crop) {
+                blankAlphaFrames += 1
+                if blankAlphaFrames >= Self.blankFramesBeforeOpaque { alphaUnused = true }
+            } else {
+                blankAlphaFrames = 0
+            }
+        }
+        let alpha = forceAlpha || !alphaUnused
 
         if crop != ioCrop || ioSurfaces.isEmpty {
             guard let a = Self.makeSurface(crop.size), let b = Self.makeSurface(crop.size) else { return false }
