@@ -335,10 +335,15 @@ final class RDPSession {
             var cursor = NSCursor.arrow
             if let pixels, width > 0, height > 0,
                let image = RDPSession.makeCursorImage(pixels, width: Int(width), height: Int(height)) {
-                let nsImage = NSImage(cgImage: image, size: NSSize(width: Int(width), height: Int(height)))
-                // NSCursor hotspots count from the image's bottom-left.
+                // The session runs at the Mac's backing scale (200% on Retina), so Windows sends
+                // cursors in pixels at that scale. NSCursor wants points: size and hotspot both
+                // divide by the scale, or the cursor shows twice as big with its click point off.
+                // NSCursor hotspots are measured from the top-left, like Windows.
+                let scale = max(DisplayScale.value, 1)
+                let nsImage = NSImage(cgImage: image, size: NSSize(width: CGFloat(width) / scale,
+                                                                   height: CGFloat(height) / scale))
                 cursor = NSCursor(image: nsImage,
-                                  hotSpot: NSPoint(x: Int(hotX), y: Int(height) - Int(hotY)))
+                                  hotSpot: NSPoint(x: CGFloat(hotX) / scale, y: CGFloat(hotY) / scale))
             }
             DispatchQueue.main.async { RemoteCursorStore.shared.update(cursor) }
         }

@@ -61,6 +61,19 @@ typedef struct
 	uint8_t* pixels; /* BGRA32, top-down */
 } PstscIcon;
 
+/* Pointer cache size: the server never uses more than PointerCacheSize/LargePointer entries,
+ * which FreeRDP caps well below this. */
+#define PSTSC_CURSOR_CACHE 512
+
+typedef struct
+{
+	uint32_t width;
+	uint32_t height;
+	uint32_t hotX;
+	uint32_t hotY;
+	uint8_t* rgba;
+} PstscCursor;
+
 struct PstscClient
 {
 	PstscCallbacks cb;
@@ -92,6 +105,9 @@ struct PstscClient
 	PstscIcon* icons;
 	size_t iconCount;
 	size_t iconCapacity;
+
+	/* Converted pointer shapes by cache index, for PointerCached. Only touched on the RDP thread. */
+	PstscCursor cursors[PSTSC_CURSOR_CACHE];
 };
 
 typedef struct
@@ -839,91 +855,116 @@ static void cursor_default(PstscClient* client)
 		client->cb.cursorUpdated(client->cb.user, 0, 0, 0, 0, NULL);
 }
 
-/* xorMask is BGRA bottom-up; where its alpha is 0 the 1-bit AND mask (1 = transparent) fills in. */
-static void cursor_from_32bpp(PstscClient* client, uint16_t width, uint16_t height, uint16_t hotX,
-                              uint16_t hotY, const uint8_t* xorMask, const uint8_t* andMask)
+static void cursor_send(PstscClient* client, const PstscCursor* cursor)
 {
-	if (!client || !client->cb.cursorUpdated || !xorMask || width == 0 || height == 0)
+	if (client && client->cb.cursorUpdated && cursor->rgba)
+		client->cb.cursorUpdated(client->cb.user, cursor->width, cursor->height, cursor->hotX,
+		                         cursor->hotY, cursor->rgba);
+}
+
+/* SYSPTR_NULL hides the pointer (video players, games): a single transparent pixel. */
+static void cursor_hidden(PstscClient* client)
+{
+	static const uint8_t clear[4] = { 0, 0, 0, 0 };
+	if (client && client->cb.cursorUpdated)
+		client->cb.cursorUpdated(client->cb.user, 1, 1, 0, 0, clear);
+}
+
+static void cursors_clear(PstscClient* client)
+{
+	for (size_t i = 0; i < PSTSC_CURSOR_CACHE; i++)
+	{
+		free(client->cursors[i].rgba);
+		client->cursors[i].rgba = NULL;
+	}
+}
+
+/* Converts a pointer in any format the server uses (1, 8, 16, 24 or 32 bpp, with its AND mask) to
+ * RGBA32 top-down with straight alpha, remembers it under cacheIndex for PointerCached, and shows
+ * it. FreeRDP's own converter handles every format, including monochrome text cursors. */
+static void cursor_set(PstscClient* client, uint32_t cacheIndex, uint32_t xorBpp, uint32_t width,
+                       uint32_t height, uint32_t hotX, uint32_t hotY, const uint8_t* xorMask,
+                       uint32_t xorLength, const uint8_t* andMask, uint32_t andLength)
+{
+	if (!client || width == 0 || height == 0 || width > 384 || height > 384)
+	{
+		cursor_default(client);
 		return;
-	if (width > 256 || height > 256)
-		return;
-	uint8_t* rgba = malloc((size_t)width * height * 4);
+	}
+	uint8_t* rgba = calloc((size_t)width * height, 4);
 	if (!rgba)
 		return;
-	const size_t andStride = (width + 7) / 8;
-	for (uint32_t y = 0; y < height; y++)
+	if (!freerdp_image_copy_from_pointer_data(rgba, PIXEL_FORMAT_RGBA32, width * 4, 0, 0, width,
+	                                          height, xorMask, xorLength, andMask, andLength,
+	                                          xorBpp, NULL))
 	{
-		const uint8_t* src = xorMask + (size_t)(height - 1 - y) * width * 4;
-		uint8_t* dst = rgba + (size_t)y * width * 4;
-		for (uint32_t x = 0; x < width; x++)
-		{
-			uint8_t b = src[x * 4 + 0], g = src[x * 4 + 1], r = src[x * 4 + 2];
-			uint8_t a = src[x * 4 + 3];
-			if (a == 0 && andMask)
-			{
-				size_t bit = (size_t)(height - 1 - y) * andStride * 8 + x;
-				bool transparent = ((andMask[bit / 8] >> (7 - (bit % 8))) & 1) != 0;
-				if (!transparent)
-					a = 255;
-			}
-			dst[x * 4 + 0] = r;
-			dst[x * 4 + 1] = g;
-			dst[x * 4 + 2] = b;
-			dst[x * 4 + 3] = a;
-		}
+		free(rgba);
+		cursor_default(client);
+		return;
 	}
-	client->cb.cursorUpdated(client->cb.user, width, height, hotX, hotY, rgba);
-	free(rgba);
+	PstscCursor cursor = { width, height, hotX, hotY, rgba };
+	if (cacheIndex < PSTSC_CURSOR_CACHE)
+	{
+		free(client->cursors[cacheIndex].rgba);
+		client->cursors[cacheIndex] = cursor;
+		cursor_send(client, &client->cursors[cacheIndex]);
+	}
+	else
+	{
+		cursor_send(client, &cursor);
+		free(rgba);
+	}
 }
 
 static BOOL on_pointer_system(rdpContext* context, const POINTER_SYSTEM_UPDATE* pointer)
 {
-	(void)pointer;
-	cursor_default(client_from(context));
+	PstscClient* client = client_from(context);
+	if (pointer && pointer->type == SYSPTR_NULL)
+		cursor_hidden(client);
+	else
+		cursor_default(client);
 	return TRUE;
 }
 
 static BOOL on_pointer_new(rdpContext* context, const POINTER_NEW_UPDATE* pointer)
 {
-	PstscClient* client = client_from(context);
 	if (!pointer)
 		return TRUE;
-	if (pointer->xorBpp == 32)
-	{
-		const POINTER_COLOR_UPDATE* c = &pointer->colorPtrAttr;
-		cursor_from_32bpp(client, c->width, c->height, c->hotSpotX, c->hotSpotY, c->xorMaskData,
-		                  c->andMaskData);
-	}
-	else
-		cursor_default(client);
+	const POINTER_COLOR_UPDATE* c = &pointer->colorPtrAttr;
+	cursor_set(client_from(context), c->cacheIndex, pointer->xorBpp, c->width, c->height,
+	           c->hotSpotX, c->hotSpotY, c->xorMaskData, c->lengthXorMask, c->andMaskData,
+	           c->lengthAndMask);
 	return TRUE;
 }
 
 static BOOL on_pointer_large(rdpContext* context, const POINTER_LARGE_UPDATE* pointer)
 {
-	PstscClient* client = client_from(context);
 	if (!pointer)
 		return TRUE;
-	if (pointer->xorBpp == 32)
-		cursor_from_32bpp(client, pointer->width, pointer->height, pointer->hotSpotX,
-		                  pointer->hotSpotY, pointer->xorMaskData, pointer->andMaskData);
-	else
-		cursor_default(client);
+	cursor_set(client_from(context), pointer->cacheIndex, pointer->xorBpp, pointer->width,
+	           pointer->height, pointer->hotSpotX, pointer->hotSpotY, pointer->xorMaskData,
+	           pointer->lengthXorMask, pointer->andMaskData, pointer->lengthAndMask);
 	return TRUE;
 }
 
+/* Legacy color pointer: always 24 bpp. */
 static BOOL on_pointer_color(rdpContext* context, const POINTER_COLOR_UPDATE* pointer)
 {
-	(void)pointer;
-	cursor_default(client_from(context));
+	if (!pointer)
+		return TRUE;
+	cursor_set(client_from(context), pointer->cacheIndex, 24, pointer->width, pointer->height,
+	           pointer->hotSpotX, pointer->hotSpotY, pointer->xorMaskData, pointer->lengthXorMask,
+	           pointer->andMaskData, pointer->lengthAndMask);
 	return TRUE;
 }
 
-/* Reusing a cached pointer shape: the Mac keeps showing the last one, so just accept it. */
+/* The server switches back to a shape it sent earlier. */
 static BOOL on_pointer_cached(rdpContext* context, const POINTER_CACHED_UPDATE* pointer)
 {
-	(void)context;
-	(void)pointer;
+	PstscClient* client = client_from(context);
+	if (client && pointer && pointer->cacheIndex < PSTSC_CURSOR_CACHE &&
+	    client->cursors[pointer->cacheIndex].rgba)
+		cursor_send(client, &client->cursors[pointer->cacheIndex]);
 	return TRUE;
 }
 
@@ -1083,6 +1124,7 @@ static void* rdp_thread(void* arg)
 	freerdp_disconnect(instance);
 	windows_clear(client);
 	icons_clear(client);
+	cursors_clear(client);
 	notify_state(client, PSTSC_STATE_DISCONNECTED, error,
 	             error == FREERDP_ERROR_SUCCESS ? NULL : freerdp_get_last_error_string(error));
 	return NULL;
@@ -1264,6 +1306,7 @@ void pstsc_client_free(PstscClient* client)
 	windows_clear(client);
 	free(client->windows);
 	icons_clear(client);
+	cursors_clear(client);
 	free(client->icons);
 	free(client->localClip);
 	pthread_mutex_destroy(&client->clipLock);
