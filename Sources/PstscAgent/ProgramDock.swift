@@ -219,12 +219,40 @@ final class DockProxyController {
     private let center = DistributedNotificationCenter.default()
     private var launched = Set<String>()
     private var iconWritten: [String: Int] = [:] // key -> icon width written
+    /// Programs whose icon changed after their Dock app started (it then updates itself).
+    private var iconChangedWhileRunning = Set<String>()
+    /// Launches held back briefly because no icon was known yet.
+    private var heldLaunches: [String: DispatchWorkItem] = [:]
+
+    /// How long a new program's Dock icon waits for its icon before appearing anyway.
+    private static let iconWait: TimeInterval = 0.6
 
     func show(_ program: RemoteProgram) {
         guard let bundle = ensureBundle(for: program) else { return }
-        writeIconIfBetter(program, bundle: bundle)
+        let hasIcon = writeIconIfBetter(program, bundle: bundle)
         guard !launched.contains(program.key) else { return }
-        launched.insert(program.key)
+        // The Dock shows the bundle's own icon from the first frame and while it quits, so the
+        // icon goes into the bundle before launch. With none known yet (first time this program
+        // is seen), wait a moment for the window icon instead of showing a generic one first.
+        if !hasIcon {
+            guard heldLaunches[program.key] == nil else { return }
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.heldLaunches[program.key] = nil
+                self.launch(program.key, bundle: bundle)
+            }
+            heldLaunches[program.key] = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.iconWait, execute: work)
+            return
+        }
+        heldLaunches.removeValue(forKey: program.key)?.cancel()
+        launch(program.key, bundle: bundle)
+    }
+
+    private func launch(_ key: String, bundle: URL) {
+        guard !launched.contains(key) else { return }
+        launched.insert(key)
+        iconChangedWhileRunning.remove(key)
 
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
@@ -243,18 +271,21 @@ final class DockProxyController {
             "ids": windows.map { Int($0.0) },
             "agentPID": Int(ProcessInfo.processInfo.processIdentifier),
         ]
-        if let bundle = bundleURL(for: program) {
+        if iconChangedWhileRunning.remove(program.key) != nil, let bundle = bundleURL(for: program) {
             info["iconPath"] = bundle.appendingPathComponent("Contents/Resources/icon.png").path
         }
         center.postNotificationName(DockMessage.update, object: program.key, userInfo: info, deliverImmediately: true)
     }
 
     func quit(_ key: String) {
+        heldLaunches.removeValue(forKey: key)?.cancel()
         launched.remove(key)
         center.postNotificationName(DockMessage.quit, object: key, userInfo: nil, deliverImmediately: true)
     }
 
     func quitAll() {
+        heldLaunches.values.forEach { $0.cancel() }
+        heldLaunches.removeAll()
         launched.removeAll()
         center.postNotificationName(DockMessage.quitAll, object: nil, userInfo: nil, deliverImmediately: true)
     }
@@ -285,6 +316,7 @@ final class DockProxyController {
                 "CFBundleDisplayName": program.name,
                 "CFBundleIdentifier": "com.antoinenz.remoteapps.remote." + Self.shortHash(program.key),
                 "CFBundleExecutable": "PstscDockProxy",
+                "CFBundleIconFile": "AppIcon",
                 "CFBundlePackageType": "APPL",
                 "CFBundleShortVersionString": "1.0",
                 "NSHighResolutionCapable": true,
@@ -313,11 +345,31 @@ final class DockProxyController {
         }
     }
 
-    private func writeIconIfBetter(_ program: RemoteProgram, bundle: URL) {
+    /// Writes the program's icon into its bundle (icon.png and AppIcon.icns) when it is sharper
+    /// than the one there. The bundles stay between sessions, so a program seen before already
+    /// has its icon. Returns whether the bundle has an icon now.
+    @discardableResult
+    private func writeIconIfBetter(_ program: RemoteProgram, bundle: URL) -> Bool {
+        let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
+        let pngURL = resources.appendingPathComponent("icon.png")
+        let icnsURL = resources.appendingPathComponent("AppIcon.icns")
+        let fm = FileManager.default
+        if iconWritten[program.key] == nil, fm.fileExists(atPath: icnsURL.path) {
+            // Written in an earlier session: only a sharper icon replaces it.
+            iconWritten[program.key] = UserDefaults.standard.integer(forKey: "dockIconWidth." + program.key)
+        }
+        let hasIcon = fm.fileExists(atPath: icnsURL.path)
         guard let icon = program.icon, icon.width > (iconWritten[program.key] ?? 0),
-              let png = Self.dockIconPNG(from: icon) else { return }
-        try? png.write(to: bundle.appendingPathComponent("Contents/Resources/icon.png"))
+              let png = Self.dockIconPNG(from: icon) else { return hasIcon }
+        guard (try? png.write(to: pngURL)) != nil,
+              LauncherController.makeICNS(from: pngURL, to: icnsURL) else { return hasIcon }
         iconWritten[program.key] = icon.width
+        UserDefaults.standard.set(icon.width, forKey: "dockIconWidth." + program.key)
+        if launched.contains(program.key) { iconChangedWhileRunning.insert(program.key) }
+        // Re-seal the bundle and tell Launch Services the icon changed.
+        Self.adHocSign(bundle)
+        NSWorkspace.shared.noteFileSystemChanged(bundle.path)
+        return true
     }
 
     /// Windows icons are small (32–96 px); draw them big and smooth on a 512 px canvas.

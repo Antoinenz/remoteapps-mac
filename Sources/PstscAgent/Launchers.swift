@@ -161,7 +161,7 @@ final class LauncherController {
     }
 
     /// Windows icons arrive as 96 px PNGs; scale them into an .iconset and let iconutil pack it.
-    private static func makeICNS(from png: URL, to icns: URL) -> Bool {
+    static func makeICNS(from png: URL, to icns: URL) -> Bool {
         guard let image = NSImage(contentsOf: png) else { return false }
         let iconset = FileManager.default.temporaryDirectory
             .appendingPathComponent("pstsc-\(UUID().uuidString).iconset", isDirectory: true)

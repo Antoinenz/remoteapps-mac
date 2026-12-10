@@ -11,7 +11,11 @@ final class ProxyDelegate: NSObject, NSApplicationDelegate {
     private var quitRequestedByAgent = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        loadIcon(Bundle.main.url(forResource: "icon", withExtension: "png")?.path)
+        // The bundle's AppIcon.icns is already the right icon; setting it again here would make
+        // the Dock redraw it. Only an icon that changed after launch arrives with an update.
+        if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil {
+            loadIcon(Bundle.main.url(forResource: "icon", withExtension: "png")?.path)
+        }
 
         center.addObserver(forName: .init("pstsc.proxy.update"), object: key, queue: .main) { [weak self] note in
             self?.applyUpdate(note.userInfo ?? [:])
