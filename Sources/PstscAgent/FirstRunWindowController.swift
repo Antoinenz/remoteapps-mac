@@ -17,7 +17,7 @@ final class FirstRunWindowController: NSWindowController {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = L("Welcome to kkguai")
+        window.title = L("Welcome to remoteapps")
         window.center()
         super.init(window: window)
         build()
@@ -28,7 +28,7 @@ final class FirstRunWindowController: NSWindowController {
     private func build() {
         guard let window, let content = window.contentView else { return }
 
-        let title = NSTextField(labelWithString: L("Welcome to kkguai"))
+        let title = NSTextField(labelWithString: L("Welcome to remoteapps"))
         title.font = .systemFont(ofSize: 24, weight: .semibold)
 
         let subtitle = NSTextField(labelWithString: L("Turn programs on another Windows PC into separate Mac windows. Three steps."))
@@ -59,7 +59,7 @@ final class FirstRunWindowController: NSWindowController {
         steps.addArrangedSubview(step(
             number: "3",
             title: L("Once connected, remote programs appear in Launchpad"),
-            detail: L("Each remote program gets a launcher in ~/Applications/kkguai, and ⌥Space opens the remote Start menu."),
+            detail: L("Each remote program gets a launcher in ~/Applications/remoteapps, and ⌥Space opens the remote Start menu."),
             actions: [(L("Can't connect? Test it first"), #selector(diagnose))]))
 
         let skip = NSButton(title: L("Later"), target: self, action: #selector(skip))

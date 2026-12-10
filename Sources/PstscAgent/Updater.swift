@@ -53,7 +53,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
     func check(completion: @escaping (Result<Release?, Error>) -> Void) {
         var request = URLRequest(url: Project.releasesAPI)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("kkguai-updater/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("remoteapps-updater/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
         session.dataTask(with: request) { data, _, error in
             DispatchQueue.main.async {
@@ -103,7 +103,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
-        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("kkguai-update.dmg")
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("remoteapps-update.dmg")
         try? FileManager.default.removeItem(at: destination)
         do {
             try FileManager.default.moveItem(at: location, to: destination)
@@ -118,7 +118,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
 
     /// Mounts the DMG and checks that the app inside is intact, without touching /Applications yet.
     static func verify(dmg: URL) throws {
-        let mount = NSTemporaryDirectory() + "kkguai-verify-\(UUID().uuidString)"
+        let mount = NSTemporaryDirectory() + "remoteapps-verify-\(UUID().uuidString)"
         try? FileManager.default.createDirectory(atPath: mount, withIntermediateDirectories: true)
         defer {
             shell("/usr/bin/hdiutil", ["detach", mount, "-quiet"])
@@ -126,7 +126,7 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
         }
         guard shell("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-mountpoint", mount,
                                          dmg.path]) != nil,
-              shell("/usr/bin/codesign", ["--verify", "--deep", "--strict", mount + "/kkguai.app"]) != nil else {
+              shell("/usr/bin/codesign", ["--verify", "--deep", "--strict", mount + "/remoteapps.app"]) != nil else {
             throw UpdateError.installFailed
         }
     }
@@ -138,22 +138,22 @@ final class Updater: NSObject, URLSessionDownloadDelegate {
         #!/bin/sh
         pid="$1"; dmg="$2"
         while kill -0 "$pid" 2>/dev/null; do sleep 0.3; done
-        mnt="$(mktemp -d /tmp/kkguai-update.XXXXXX)"
+        mnt="$(mktemp -d /tmp/remoteapps-update.XXXXXX)"
         if ! /usr/bin/hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null 2>&1; then
             exit 1
         fi
-        if ! /usr/bin/codesign --verify --deep --strict "$mnt/kkguai.app" >/dev/null 2>&1; then
+        if ! /usr/bin/codesign --verify --deep --strict "$mnt/remoteapps.app" >/dev/null 2>&1; then
             /usr/bin/hdiutil detach "$mnt" -quiet; exit 1
         fi
-        rm -rf /Applications/kkguai.app
-        if ! /usr/bin/ditto "$mnt/kkguai.app" /Applications/kkguai.app; then
+        rm -rf /Applications/remoteapps.app
+        if ! /usr/bin/ditto "$mnt/remoteapps.app" /Applications/remoteapps.app; then
             /usr/bin/hdiutil detach "$mnt" -quiet; exit 1
         fi
-        /usr/bin/xattr -dr com.apple.quarantine /Applications/kkguai.app 2>/dev/null
+        /usr/bin/xattr -dr com.apple.quarantine /Applications/remoteapps.app 2>/dev/null
         /usr/bin/hdiutil detach "$mnt" -quiet
-        /usr/bin/open /Applications/kkguai.app
+        /usr/bin/open /Applications/remoteapps.app
         """
-        let path = NSTemporaryDirectory() + "kkguai-install.sh"
+        let path = NSTemporaryDirectory() + "remoteapps-install.sh"
         try script.write(toFile: path, atomically: true, encoding: .utf8)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds FreeRDP 3 and OpenSSL 3 for bundling inside Pstsc.app: only what Pstsc uses, without
+# Builds FreeRDP 3 and OpenSSL 3 for bundling inside remoteapps.app: only what it uses, without
 # FFmpeg (Homebrew's FreeRDP pulls in GPL codecs such as x264/x265 that can't ship in an MIT app),
 # and for macOS 14+ (Homebrew bottles only load on the macOS they were built for).
 # Result: build/deps/freerdp (FreeRDP + OpenSSL headers and dylibs). Needs: brew install cmake ninja

@@ -23,10 +23,10 @@ enum CrashGuard {
         let crashedLastTime = fm.fileExists(atPath: markerURL.path)
         try? Data("\(getpid())".utf8).write(to: markerURL)
         if crashedLastTime {
-            FileHandle.standardError.write(Data("[kkguai] the last run did not quit cleanly (possibly a crash)\n".utf8))
+            FileHandle.standardError.write(Data("[remoteapps] the last run did not quit cleanly (possibly a crash)\n".utf8))
         }
         // The relaunch count is passed to the next process in an environment variable.
-        if let raw = ProcessInfo.processInfo.environment["KKGUAI_RELAUNCH_COUNT"],
+        if let raw = ProcessInfo.processInfo.environment["REMOTEAPPS_RELAUNCH_COUNT"],
            let n = Int(raw) { relaunches = n }
         installHandlers()
         return crashedLastTime
@@ -54,7 +54,7 @@ enum CrashGuard {
         appPath = strdup(bundle)
         nextCount = String(relaunches + 1)
         for sig in [SIGTRAP, SIGSEGV, SIGBUS, SIGABRT, SIGILL, SIGFPE] {
-            signal(sig, kkguaiFatalSignal)
+            signal(sig, remoteappsFatalSignal)
         }
     }
 
@@ -62,7 +62,7 @@ enum CrashGuard {
     fileprivate static func handleFatalSignal(_ sig: Int32) {
         guard canRelaunch, relaunches < maxRelaunches,
               let openPath, let flagN, let appPath else { _exit(1) }
-        _ = setenv("KKGUAI_RELAUNCH_COUNT", nextCount, 1)
+        _ = setenv("REMOTEAPPS_RELAUNCH_COUNT", nextCount, 1)
         var args: [UnsafeMutablePointer<CChar>?] = [openPath, flagN, appPath, nil]
         var pid = pid_t()
         _ = posix_spawn(&pid, openPath, nil, nil, &args, environ)
@@ -71,6 +71,6 @@ enum CrashGuard {
 }
 
 /// C function pointers can't capture context, so this goes through a global entry point.
-private func kkguaiFatalSignal(_ sig: Int32) {
+private func remoteappsFatalSignal(_ sig: Int32) {
     CrashGuard.handleFatalSignal(sig)
 }

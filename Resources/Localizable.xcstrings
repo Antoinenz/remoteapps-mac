@@ -1266,25 +1266,25 @@
         }
       }
     },
-    "Each remote program gets a launcher in ~/Applications/kkguai, and ⌥Space opens the remote Start menu.": {
+    "Each remote program gets a launcher in ~/Applications/remoteapps, and ⌥Space opens the remote Start menu.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "各リモートプログラムは ~/Applications/kkguai にランチャーが作られ、⌥Space でリモートのスタートメニューを開けます。"
+            "value": "各リモートプログラムは ~/Applications/remoteapps にランチャーが作られ、⌥Space でリモートのスタートメニューを開けます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "각 원격 프로그램은 ~/Applications/kkguai에 런처가 생기고, ⌥Space로 원격 시작 메뉴를 열 수 있습니다."
+            "value": "각 원격 프로그램은 ~/Applications/remoteapps에 런처가 생기고, ⌥Space로 원격 시작 메뉴를 열 수 있습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个远程程序都会在 ~/Applications/kkguai 里有一个启动器，也可以按 ⌥Space 打开远程开始菜单。"
+            "value": "每个远程程序都会在 ~/Applications/remoteapps 里有一个启动器，也可以按 ⌥Space 打开远程开始菜单。"
           }
         }
       }
@@ -1565,25 +1565,25 @@
         }
       }
     },
-    "Measured the processes of the kkguai session and the Remote Desktop service over 3 seconds.": {
+    "Measured the processes of the remoteapps session and the Remote Desktop service over 3 seconds.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai の接続セッションのプロセスとリモートデスクトップサービスを 3 秒間測定しました。"
+            "value": "remoteapps の接続セッションのプロセスとリモートデスクトップサービスを 3 秒間測定しました。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai 연결 세션의 프로세스와 원격 데스크톱 서비스를 3초 동안 측정했습니다."
+            "value": "remoteapps 연결 세션의 프로세스와 원격 데스크톱 서비스를 3초 동안 측정했습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已对 kkguai 连接会话的进程和远程桌面服务测量了 3 秒。"
+            "value": "已对 remoteapps 连接会话的进程和远程桌面服务测量了 3 秒。"
           }
         }
       }
@@ -2071,52 +2071,6 @@
         }
       }
     },
-    "Open kkguai": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "kkguaiを開く"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "kkguai 열기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 kkguai"
-          }
-        }
-      }
-    },
-    "Open kkguai at Login": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ログイン時に kkguai を開く"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그인 시 kkguai 열기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录时打开 kkguai"
-          }
-        }
-      }
-    },
     "Open remote windows": {
       "extractionState": "manual",
       "localizations": {
@@ -2136,6 +2090,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打开的远程窗口"
+          }
+        }
+      }
+    },
+    "Open remoteapps": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remoteappsを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remoteapps 열기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 remoteapps"
+          }
+        }
+      }
+    },
+    "Open remoteapps at Login": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログイン時に remoteapps を開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 시 remoteapps 열기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录时打开 remoteapps"
           }
         }
       }
@@ -2347,25 +2347,25 @@
         }
       }
     },
-    "Quit kkguai": {
+    "Quit remoteapps": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai を終了"
+            "value": "remoteapps を終了"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai 종료"
+            "value": "remoteapps 종료"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出 kkguai"
+            "value": "退出 remoteapps"
           }
         }
       }
@@ -2968,7 +2968,7 @@
         }
       }
     },
-    "Save your work on the remote screen, then choose Start → Sign out. kkguai reconnects in app mode once you're signed out.": {
+    "Save your work on the remote screen, then choose Start → Sign out. remoteapps reconnects in app mode once you're signed out.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -2986,7 +2986,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在远程画面上保存好工作，然后选择「开始 → 注销」。注销后 kkguai 会自动以应用窗口模式重连。"
+            "value": "在远程画面上保存好工作，然后选择「开始 → 注销」。注销后 remoteapps 会自动以应用窗口模式重连。"
           }
         }
       }
@@ -3704,25 +3704,25 @@
         }
       }
     },
-    "This only works when kkguai runs as kkguai.app from the Applications folder.\n%@": {
+    "This only works when remoteapps runs as remoteapps.app from the Applications folder.\n%@": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリケーションフォルダーの kkguai.app として起動したときだけ設定できます。\n%@"
+            "value": "アプリケーションフォルダーの remoteapps.app として起動したときだけ設定できます。\n%@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "응용 프로그램 폴더의 kkguai.app으로 실행했을 때만 설정할 수 있습니다.\n%@"
+            "value": "응용 프로그램 폴더의 remoteapps.app으로 실행했을 때만 설정할 수 있습니다.\n%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有在「应用程序」文件夹里以 kkguai.app 运行时才能设置。\n%@"
+            "value": "只有在「应用程序」文件夹里以 remoteapps.app 运行时才能设置。\n%@"
           }
         }
       }
@@ -3750,25 +3750,25 @@
         }
       }
     },
-    "This remote PC isn't set up for kkguai yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again.": {
+    "This remote PC isn't set up for remoteapps yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このリモート PC はまだ kkguai 接続の準備ができていません。リポジトリの enable-remoteapp.reg をリモート PC で実行し、再起動してから再接続してください。"
+            "value": "このリモート PC はまだ remoteapps 接続の準備ができていません。リポジトリの enable-remoteapp.reg をリモート PC で実行し、再起動してから再接続してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 원격 PC는 아직 kkguai 연결 준비가 되어 있지 않습니다. 저장소의 enable-remoteapp.reg를 원격 PC에서 실행하고 재시작한 뒤 다시 연결하세요."
+            "value": "이 원격 PC는 아직 remoteapps 연결 준비가 되어 있지 않습니다. 저장소의 enable-remoteapp.reg를 원격 PC에서 실행하고 재시작한 뒤 다시 연결하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台远程电脑还没有为 kkguai 做好准备。请在远程电脑上运行仓库里的 enable-remoteapp.reg，重启后再连接。"
+            "value": "这台远程电脑还没有为 remoteapps 做好准备。请在远程电脑上运行仓库里的 enable-remoteapp.reg，重启后再连接。"
           }
         }
       }
@@ -3934,25 +3934,25 @@
         }
       }
     },
-    "Welcome to kkguai": {
+    "Welcome to remoteapps": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguaiへようこそ"
+            "value": "remoteappsへようこそ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai에 오신 것을 환영합니다"
+            "value": "remoteapps에 오신 것을 환영합니다"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "欢迎使用 kkguai"
+            "value": "欢迎使用 remoteapps"
           }
         }
       }
@@ -4164,7 +4164,7 @@
         }
       }
     },
-    "kkguai shows the existing session on the remote PC. Save your work and choose Start → Sign out; kkguai then reconnects in app mode. Signing out closes every program in that session.": {
+    "remoteapps shows the existing session on the remote PC. Save your work and choose Start → Sign out; remoteapps then reconnects in app mode. Signing out closes every program in that session.": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
@@ -4182,30 +4182,30 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai 会把远程电脑上的现有会话显示出来。保存好工作后选择「开始 → 注销」，kkguai 会重新以应用窗口模式连接。注销会关闭该会话里的所有程序。"
+            "value": "remoteapps 会把远程电脑上的现有会话显示出来。保存好工作后选择「开始 → 注销」，remoteapps 会重新以应用窗口模式连接。注销会关闭该会话里的所有程序。"
           }
         }
       }
     },
-    "kkguai — Connect to Remote PC": {
+    "remoteapps — Connect to Remote PC": {
       "extractionState": "manual",
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai — リモート PC に接続"
+            "value": "remoteapps — リモート PC に接続"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai — 원격 PC 연결"
+            "value": "remoteapps — 원격 PC 연결"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "kkguai — 连接到远程电脑"
+            "value": "remoteapps — 连接到远程电脑"
           }
         }
       }

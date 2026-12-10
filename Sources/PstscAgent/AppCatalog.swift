@@ -21,14 +21,14 @@ final class AppCatalog {
     /// Called about once a second while icons download, so the UI can show progress.
     var onIconsProgress: (() -> Void)?
 
-    /// The app's data folder. KKGUAI_SUPPORT points it elsewhere, to run an isolated instance for
+    /// The app's data folder. REMOTEAPPS_SUPPORT points it elsewhere, to run an isolated instance for
     /// testing without touching real data (caches, launchers and the crash marker all live here).
     static let supportFolder: URL = {
-        if let override = ProcessInfo.processInfo.environment["KKGUAI_SUPPORT"], !override.isEmpty {
+        if let override = ProcessInfo.processInfo.environment["REMOTEAPPS_SUPPORT"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Pstsc", isDirectory: true)
+            .appendingPathComponent("remoteapps", isDirectory: true)
     }()
     static let sharedFolder = supportFolder.appendingPathComponent("share", isDirectory: true)
     private static let exportFile = sharedFolder.appendingPathComponent("apps.json")

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where this build of the app lives online. Every link and the updater read from here, so
+/// Where remoteapps lives online. Every link and the updater read from here, so
 /// moving the project (or renaming it) is a one-file change.
 enum Project {
     /// GitHub "owner/name" of the repository that publishes releases of this build.

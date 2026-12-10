@@ -2,7 +2,7 @@
 import PackageDescription
 
 // FreeRDP 3 + OpenSSL built by scripts/build-freerdp.sh (no GPL codecs, macOS 14+); bundled into
-// Pstsc.app/Contents/Frameworks by scripts/build-app.sh.
+// remoteapps.app/Contents/Frameworks by scripts/build-app.sh.
 let freerdpPrefix = Context.packageDirectory + "/build/deps/freerdp"
 
 let package = Package(

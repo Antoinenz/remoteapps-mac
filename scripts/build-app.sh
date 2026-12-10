@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds kkguai.app (release) with its Dock icon and bundled FreeRDP/OpenSSL, and installs it to
+# Builds remoteapps.app (release) with its icon and bundled FreeRDP/OpenSSL, and installs it to
 # /Applications. Pin this app in the Dock instead of the bare PstscAgent binary: a bare binary
-# shows the generic "exec" icon whenever kkguai is not running.
+# shows the generic "exec" icon whenever remoteapps is not running.
 # Usage: scripts/build-app.sh [--no-install]
 set -euo pipefail
 
@@ -13,7 +13,8 @@ deps="build/deps/freerdp"
 swift build -c release
 bin="$(swift build -c release --show-bin-path)"
 
-app="build/kkguai.app"
+app="build/remoteapps.app"
+rm -rf build/kkguai.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/PstscAgent" "$bin/PstscDockProxy" "$app/Contents/MacOS/"
@@ -36,23 +37,24 @@ cp remote/enable-remoteapp.reg "$app/Contents/Resources/"
 # Interface translations: one <language>.lproj/Localizable.strings per language.
 xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$app/Contents/Resources" >/dev/null
 
-iconset="build/AppIcon.iconset"
-rm -rf "$iconset"
-"$bin/PstscAgent" --write-iconset "$iconset"
-iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
-rm -rf "$iconset"
+# App icon: an Icon Composer bundle, compiled to Assets.car (macOS 26+) and AppIcon.icns (older).
+xcrun actool Resources/AppIcon.icon --compile "$app/Contents/Resources" --platform macosx \
+    --minimum-deployment-target 14.0 --app-icon AppIcon \
+    --output-partial-info-plist build/AppIcon-partial.plist >/dev/null
+rm -f build/AppIcon-partial.plist
 
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key><string>kkguai</string>
+	<key>CFBundleName</key><string>remoteapps</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
-	<key>CFBundleDisplayName</key><string>kkguai</string>
-	<key>CFBundleIdentifier</key><string>com.pstsc.agent</string>
+	<key>CFBundleDisplayName</key><string>remoteapps</string>
+	<key>CFBundleIdentifier</key><string>com.antoinenz.remoteapps</string>
 	<key>CFBundleExecutable</key><string>PstscAgent</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.4.0</string>
 	<key>CFBundleVersion</key><string>18</string>
@@ -65,13 +67,13 @@ PLIST
 # A stable identity matters: an ad-hoc signature changes with every build, so macOS treats each
 # rebuild as a new app and asks for the login password before handing over the saved RDP password.
 # With a fixed certificate the Keychain "Always Allow" answer keeps working across builds.
-# Picks, in order: KKGUAI_SIGN_ID, a "kkguai Self-Signed" certificate, the first Apple Development
+# Picks, in order: REMOTEAPPS_SIGN_ID, a "remoteapps Self-Signed" certificate, the first Apple Development
 # certificate (a free Apple ID in Xcode gives one), and ad-hoc as a last resort.
 identities="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-if [ -n "${KKGUAI_SIGN_ID:-}" ]; then
-    SIGN_ID="$KKGUAI_SIGN_ID"
-elif grep -qF "kkguai Self-Signed" <<<"$identities"; then
-    SIGN_ID="kkguai Self-Signed"
+if [ -n "${REMOTEAPPS_SIGN_ID:-}" ]; then
+    SIGN_ID="$REMOTEAPPS_SIGN_ID"
+elif grep -qF "remoteapps Self-Signed" <<<"$identities"; then
+    SIGN_ID="remoteapps Self-Signed"
 elif dev_id="$(grep -o '"Apple Development: [^"]*"' <<<"$identities" | head -1 | tr -d '"')" && [ -n "$dev_id" ]; then
     SIGN_ID="$dev_id"
 else
@@ -85,6 +87,12 @@ codesign --force --sign "$SIGN_ID" "$frameworks"/*.dylib >/dev/null
 codesign --force --sign "$SIGN_ID" "$app" >/dev/null
 
 [ "${1:-}" = "--no-install" ] && { echo "Built: $app"; exit 0; }
-rm -rf "/Applications/kkguai.app"
-cp -R "$app" "/Applications/kkguai.app"
-echo "Installed: /Applications/kkguai.app"
+# The app was called kkguai before; its settings, passwords and launchers move over on first launch.
+if [ -d "/Applications/kkguai.app" ]; then
+    osascript -e 'quit app id "com.pstsc.agent"' >/dev/null 2>&1 || true
+    rm -rf "/Applications/kkguai.app"
+    echo "Removed the old /Applications/kkguai.app"
+fi
+rm -rf "/Applications/remoteapps.app"
+cp -R "$app" "/Applications/remoteapps.app"
+echo "Installed: /Applications/remoteapps.app"

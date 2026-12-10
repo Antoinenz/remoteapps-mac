@@ -283,7 +283,7 @@ final class DockProxyController {
             let plist: [String: Any] = [
                 "CFBundleName": program.name,
                 "CFBundleDisplayName": program.name,
-                "CFBundleIdentifier": "com.pstsc.remote." + Self.shortHash(program.key),
+                "CFBundleIdentifier": "com.antoinenz.remoteapps.remote." + Self.shortHash(program.key),
                 "CFBundleExecutable": "PstscDockProxy",
                 "CFBundlePackageType": "APPL",
                 "CFBundleShortVersionString": "1.0",

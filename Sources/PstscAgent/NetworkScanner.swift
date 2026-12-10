@@ -9,7 +9,7 @@ final class NetworkScanner {
         var label: String? = nil
     }
 
-    private let queue = DispatchQueue(label: "kkguai.network-scan", attributes: .concurrent)
+    private let queue = DispatchQueue(label: "remoteapps.network-scan", attributes: .concurrent)
 
     func scan(completion: @escaping ([Host]) -> Void) {
         guard let prefix = Self.localSubnetPrefix() else {

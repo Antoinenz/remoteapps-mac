@@ -5,17 +5,17 @@ import AppKit
 enum Diagnostics {
     static var folderURL: URL {
         FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Logs/kkguai", isDirectory: true)
+            .appendingPathComponent("Logs/remoteapps", isDirectory: true)
     }
 
-    static var logURL: URL { folderURL.appendingPathComponent("kkguai.log") }
+    static var logURL: URL { folderURL.appendingPathComponent("remoteapps.log") }
 
     /// Points stderr at the log file; everything the bridge and the app print lands there.
     static func installLogCapture() {
         let manager = FileManager.default
         try? manager.createDirectory(at: folderURL, withIntermediateDirectories: true)
         if let size = try? manager.attributesOfItem(atPath: logURL.path)[.size] as? Int, size > 1_500_000 {
-            let old = folderURL.appendingPathComponent("kkguai.old.log")
+            let old = folderURL.appendingPathComponent("remoteapps.old.log")
             try? manager.removeItem(at: old)
             try? manager.moveItem(at: logURL, to: old)
         }
@@ -26,7 +26,7 @@ enum Diagnostics {
         handle.seekToEndOfFile()
         dup2(handle.fileDescriptor, STDERR_FILENO)
         setvbuf(stderr, nil, _IONBF, 0)
-        fputs("\n--- kkguai \(appVersion) (\(appBuild)) ---\n", stderr)
+        fputs("\n--- remoteapps \(appVersion) (\(appBuild)) ---\n", stderr)
     }
 
     static var appVersion: String {
@@ -40,7 +40,7 @@ enum Diagnostics {
     /// A plain-text report: no credentials, no keychain data, no remote screen contents.
     static func snapshot(extra: [String: String] = [:]) -> String {
         var lines: [String] = []
-        lines.append("kkguai diagnostics")
+        lines.append("remoteapps diagnostics")
         lines.append("Generated: \(ISO8601DateFormatter().string(from: Date()))")
         lines.append("App: \(appVersion) (\(appBuild))")
         lines.append("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
@@ -82,14 +82,14 @@ enum Diagnostics {
         let manager = FileManager.default
         let stamp = ISO8601DateFormatter().string(from: Date())
             .replacingOccurrences(of: ":", with: "-")
-        let name = "kkguai-diagnostics-\(stamp)"
+        let name = "remoteapps-diagnostics-\(stamp)"
         let folder = manager.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         try? manager.removeItem(at: folder)
         guard (try? manager.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return nil }
         try? snapshot(extra: extra).write(to: folder.appendingPathComponent("report.txt"),
                                           atomically: true, encoding: .utf8)
         if let log = try? Data(contentsOf: logURL) {
-            try? log.write(to: folder.appendingPathComponent("kkguai.log"))
+            try? log.write(to: folder.appendingPathComponent("remoteapps.log"))
         }
         guard let desktop = manager.urls(for: .desktopDirectory, in: .userDomainMask).first else { return nil }
         let zip = desktop.appendingPathComponent(name).appendingPathExtension("zip")

@@ -81,10 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Diagnostics.installLogCapture()
-        // Old versions kept launchers in ~/Applications/Pstsc 앱/, a Korean name shown in Launchpad every day.
+        // Launchers from earlier builds (~/Applications/Pstsc 앱, ~/Applications/kkguai).
         LauncherController.migrateLegacyFolder()
         UserDefaults.standard.register(defaults: [Pref.shareHome: true, Pref.shareClipboard: true])
-        NSApp.applicationIconImage = DockIcon.make()
         buildMenus()
         connectWindow.onConnect = { [weak self] credentials, remember in
             guard let self else { return }
@@ -371,9 +370,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             }
         }
         menu.addItem(.separator())
-        let open = menu.addItem(withTitle: L("Open kkguai"), action: #selector(showConnectWindow), keyEquivalent: "")
+        let open = menu.addItem(withTitle: L("Open remoteapps"), action: #selector(showConnectWindow), keyEquivalent: "")
         open.target = self
-        let quit = menu.addItem(withTitle: L("Quit kkguai"), action: #selector(NSApplication.terminate(_:)),
+        let quit = menu.addItem(withTitle: L("Quit remoteapps"), action: #selector(NSApplication.terminate(_:)),
                                 keyEquivalent: "q")
         quit.target = NSApp
         return menu
@@ -772,7 +771,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         if mode == .desktop && signingOutForApps {
             // Show the taken-over session so the user can save their work and sign out
             // (Start > Sign out). The logoff is detected in didDisconnect, which reconnects in app mode.
-            connectWindow.setBusy(true, status: L("Save your work on the remote screen, then choose Start → Sign out. kkguai reconnects in app mode once you're signed out."))
+            connectWindow.setBusy(true, status: L("Save your work on the remote screen, then choose Start → Sign out. remoteapps reconnects in app mode once you're signed out."))
             desktopWindow?.present()
         } else if mode == .desktop {
             connectWindow.setBusy(false, status: L("Connected"))
@@ -963,7 +962,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         // program failing is usually a bad path. Code 3 = not in the allow list.
         if isHelper {
             tearDownSession()
-            connectWindow.setBusy(false, status: L("This remote PC isn't set up for kkguai yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again."))
+            connectWindow.setBusy(false, status: L("This remote PC isn't set up for remoteapps yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again."))
             connectWindow.showWindow(nil)
             NSApp.activate()
             return
@@ -1016,7 +1015,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
                                              action: #selector(toggleShareClipboard), keyEquivalent: "")
         autoConnectItem = appMenu.addItem(withTitle: L("Connect Automatically at Launch (Saved in Keychain)"),
                                           action: #selector(toggleAutoConnect), keyEquivalent: "")
-        loginItemItem = appMenu.addItem(withTitle: L("Open kkguai at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
+        loginItemItem = appMenu.addItem(withTitle: L("Open remoteapps at Login"), action: #selector(toggleLoginItem), keyEquivalent: "")
         appMenu.addItem(withTitle: L("Open Launchpad Apps Folder"), action: #selector(openLaunchersFolder), keyEquivalent: "")
         appMenu.addItem(withTitle: L("Remote PC Resource Usage…"), action: #selector(showRemoteResources), keyEquivalent: "")
         appMenu.addItem(.separator())
@@ -1026,7 +1025,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         updateToggleItems()
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("Disconnect"), action: #selector(disconnect), keyEquivalent: "")
-        appMenu.addItem(withTitle: L("Quit kkguai"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Quit remoteapps"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
@@ -1092,7 +1091,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         if let error = LoginItem.setEnabled(!LoginItem.isEnabled) {
             let alert = NSAlert()
             alert.messageText = L("Couldn't change the login item")
-            alert.informativeText = L("This only works when kkguai runs as kkguai.app from the Applications folder.\n%@", error)
+            alert.informativeText = L("This only works when remoteapps runs as remoteapps.app from the Applications folder.\n%@", error)
             alert.runModal()
         }
         updateToggleItems()
@@ -1269,7 +1268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         scroll.hasVerticalScroller = true
         let alert = NSAlert()
         alert.messageText = L("Remote PC Resource Usage")
-        alert.informativeText = L("Measured the processes of the kkguai session and the Remote Desktop service over 3 seconds.")
+        alert.informativeText = L("Measured the processes of the remoteapps session and the Remote Desktop service over 3 seconds.")
         alert.accessoryView = scroll
         NSApp.activate()
         alert.runModal()

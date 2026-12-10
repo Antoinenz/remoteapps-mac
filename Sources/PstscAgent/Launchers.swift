@@ -1,41 +1,45 @@
 import AppKit
 import CryptoKit
 
-/// Puts one small launcher app per remote Start menu entry into ~/Applications/kkguai/, so remote
+/// Puts one small launcher app per remote Start menu entry into ~/Applications/remoteapps/, so remote
 /// programs show up in Launchpad and Spotlight like Parallels' "Windows Applications" folder.
-/// A launcher is a copy of PstscDockProxy in launcher mode: it asks kkguai to start the app
-/// (opening kkguai first if needed) and quits.
+/// A launcher is a copy of PstscDockProxy in launcher mode: it asks remoteapps to start the app
+/// (opening remoteapps first if needed) and quits.
 final class LauncherController {
-    /// The user's home folder. KKGUAI_HOME points ~/Applications at a temporary folder, so an
+    /// The user's home folder. REMOTEAPPS_HOME points ~/Applications at a temporary folder, so an
     /// isolated instance never touches the real Launchpad folder.
     static var home: URL {
-        if let override = ProcessInfo.processInfo.environment["KKGUAI_HOME"], !override.isEmpty {
+        if let override = ProcessInfo.processInfo.environment["REMOTEAPPS_HOME"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
         return FileManager.default.homeDirectoryForCurrentUser
     }
-    static var folder: URL { home.appendingPathComponent("Applications/kkguai", isDirectory: true) }
+    static var folder: URL { home.appendingPathComponent("Applications/remoteapps", isDirectory: true) }
 
-    /// Early versions kept launchers in ~/Applications/Pstsc 앱/, a Korean folder name shown in
-    /// Launchpad. Move everything to ~/Applications/kkguai/ and leave no second folder behind.
-    /// `in` is for the self-test only; normal calls use the real home folder.
+    /// Folder names earlier builds used: "Pstsc 앱" (Korean, shown in Launchpad) and "kkguai".
+    static let legacyFolderNames = ["Pstsc 앱", "kkguai"]
+
+    /// Moves launchers from the folders of earlier builds into ~/Applications/remoteapps/ and leaves
+    /// no second folder behind. `in` is for the self-test only; normal calls use the real home folder.
     static func migrateLegacyFolder(in root: URL? = nil) {
         let fm = FileManager.default
         let base = root ?? home
-        let legacy = base.appendingPathComponent("Applications/Pstsc 앱", isDirectory: true)
-        let target = base.appendingPathComponent("Applications/kkguai", isDirectory: true)
-        guard fm.fileExists(atPath: legacy.path) else { return }
-        if !fm.fileExists(atPath: target.path) {
-            try? fm.moveItem(at: legacy, to: target)
-            return
+        let target = base.appendingPathComponent("Applications/remoteapps", isDirectory: true)
+        for name in legacyFolderNames {
+            let legacy = base.appendingPathComponent("Applications/\(name)", isDirectory: true)
+            guard fm.fileExists(atPath: legacy.path) else { continue }
+            if !fm.fileExists(atPath: target.path) {
+                try? fm.moveItem(at: legacy, to: target)
+                continue
+            }
+            // Both exist: move over launchers the new folder lacks, then delete the old folder.
+            let existing = Set((try? fm.contentsOfDirectory(atPath: target.path)) ?? [])
+            for item in (try? fm.contentsOfDirectory(atPath: legacy.path)) ?? [] where !existing.contains(item) {
+                try? fm.moveItem(at: legacy.appendingPathComponent(item),
+                                 to: target.appendingPathComponent(item))
+            }
+            try? fm.removeItem(at: legacy)
         }
-        // Both exist: copy over launchers the new folder lacks, then delete the old folder.
-        let existing = Set((try? fm.contentsOfDirectory(atPath: target.path)) ?? [])
-        for item in (try? fm.contentsOfDirectory(atPath: legacy.path)) ?? [] where !existing.contains(item) {
-            try? fm.moveItem(at: legacy.appendingPathComponent(item),
-                             to: target.appendingPathComponent(item))
-        }
-        try? fm.removeItem(at: legacy)
     }
 
     private let queue = DispatchQueue(label: "pstsc.launchers", qos: .utility)
@@ -117,13 +121,13 @@ final class LauncherController {
             let plist: [String: Any] = [
                 "CFBundleName": name,
                 "CFBundleDisplayName": name,
-                "CFBundleIdentifier": "com.pstsc.launch." + shortHash(app.appID),
+                "CFBundleIdentifier": "com.antoinenz.remoteapps.launch." + shortHash(app.appID),
                 "CFBundleExecutable": "PstscDockProxy",
                 "CFBundleIconFile": "AppIcon",
                 "CFBundlePackageType": "APPL",
                 "CFBundleShortVersionString": "1.0",
                 "LSMinimumSystemVersion": "14.0",
-                "LSUIElement": true, // hands off to Pstsc and quits; no Dock icon of its own
+                "LSUIElement": true, // hands off to remoteapps and quits; no Dock icon of its own
                 "PstscLaunchAppID": app.appID,
             ]
             let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)

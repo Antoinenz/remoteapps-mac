@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="PstscAgent"
-APP_BIN="$ROOT/build/kkguai.app/Contents/MacOS/$APP_NAME"
+APP_BIN="$ROOT/build/remoteapps.app/Contents/MacOS/$APP_NAME"
 LOG="$ROOT/build/perf-baseline.log"
 DURATION="${1:-90}"
 
@@ -15,7 +15,7 @@ Usage: ./scripts/perf-baseline.sh [seconds]
 
   seconds     how long to sample, 90 by default
 
-Starts build/kkguai.app/Contents/MacOS/PstscAgent with PSTSC_STATS=1, writing stdout/stderr
+Starts build/remoteapps.app/Contents/MacOS/PstscAgent with PSTSC_STATS=1, writing stdout/stderr
 to build/perf-baseline.log (the previous log is kept as perf-baseline.log.bak). At the end it
 stops the process (TERM, then KILL after 2 s), prints the [stats] lines and averages the last 10.
 EOF

@@ -112,10 +112,10 @@ let untitledLabel: String = {
     return "(Untitled)"
 }()
 
-/// Launcher mode (bundles in ~/Applications/kkguai, made for Launchpad/Spotlight): ask Pstsc to
+/// Launcher mode (bundles in ~/Applications/remoteapps, made for Launchpad/Spotlight): ask remoteapps to
 /// start the remote app, opening Pstsc first if it is not running, then quit right away.
 if let appID = Bundle.main.object(forInfoDictionaryKey: "PstscLaunchAppID") as? String {
-    let agentID = "com.pstsc.agent"
+    let agentID = "com.antoinenz.remoteapps"
     if !NSRunningApplication.runningApplications(withBundleIdentifier: agentID).isEmpty {
         DistributedNotificationCenter.default().postNotificationName(
             .init("pstsc.agent.launch"), object: appID, userInfo: nil, deliverImmediately: true)

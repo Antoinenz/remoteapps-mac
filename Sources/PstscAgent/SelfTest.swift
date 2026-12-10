@@ -27,18 +27,18 @@ enum SelfTest {
             failures.append("the first-run guide is empty")
         }
 
-        // 4. The ~/Applications/Pstsc 앱/ folder left by old versions must move to ~/Applications/kkguai/.
+        // 4. The launcher folders of earlier builds (Pstsc 앱, kkguai) must move to ~/Applications/remoteapps/.
         //    Done in a temporary folder; the user's real Launchpad folder is never touched.
         do {
             let fm = FileManager.default
-            let root = fm.temporaryDirectory.appendingPathComponent("kkmig-\(UUID().uuidString)", isDirectory: true)
+            let root = fm.temporaryDirectory.appendingPathComponent("remoteapps-mig-\(UUID().uuidString)", isDirectory: true)
             let legacy = root.appendingPathComponent("Applications/Pstsc 앱", isDirectory: true)
             try? fm.createDirectory(at: legacy.appendingPathComponent("Notepad.app"), withIntermediateDirectories: true)
             try? fm.createDirectory(at: legacy.appendingPathComponent("Calculator.app"), withIntermediateDirectories: true)
 
             LauncherController.migrateLegacyFolder(in: root)
 
-            let target = root.appendingPathComponent("Applications/kkguai", isDirectory: true)
+            let target = root.appendingPathComponent("Applications/remoteapps", isDirectory: true)
             if fm.fileExists(atPath: legacy.path) {
                 failures.append("the old folder still exists after migration")
             }
@@ -54,6 +54,14 @@ enum SelfTest {
             let merged = Set((try? fm.contentsOfDirectory(atPath: target.path)) ?? [])
             if !merged.contains("OldOnly.app") || !merged.contains("NewOnly.app") || fm.fileExists(atPath: legacy.path) {
                 failures.append("merging migration went wrong: \(merged.sorted())")
+            }
+
+            // The kkguai-era folder merges the same way.
+            let kkguai = root.appendingPathComponent("Applications/kkguai", isDirectory: true)
+            try? fm.createDirectory(at: kkguai.appendingPathComponent("Paint.app"), withIntermediateDirectories: true)
+            LauncherController.migrateLegacyFolder(in: root)
+            if !fm.fileExists(atPath: target.appendingPathComponent("Paint.app").path) || fm.fileExists(atPath: kkguai.path) {
+                failures.append("the kkguai launcher folder was not merged")
             }
             try? fm.removeItem(at: root)
         }

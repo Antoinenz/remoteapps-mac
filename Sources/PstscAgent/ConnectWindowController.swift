@@ -38,7 +38,7 @@ final class ConnectWindowController: NSWindowController {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 320),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = L("kkguai — Connect to Remote PC")
+        window.title = L("remoteapps — Connect to Remote PC")
         super.init(window: window)
 
         let defaults = UserDefaults.standard
@@ -256,7 +256,7 @@ final class ConnectWindowController: NSWindowController {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = L("Sign out the existing session on the remote PC?")
-        alert.informativeText = L("kkguai shows the existing session on the remote PC. Save your work and choose Start → Sign out; kkguai then reconnects in app mode. Signing out closes every program in that session.")
+        alert.informativeText = L("remoteapps shows the existing session on the remote PC. Save your work and choose Start → Sign out; remoteapps then reconnects in app mode. Signing out closes every program in that session.")
         alert.addButton(withTitle: L("Continue"))
         alert.addButton(withTitle: L("Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
