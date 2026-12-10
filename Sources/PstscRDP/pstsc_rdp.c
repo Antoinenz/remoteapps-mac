@@ -511,6 +511,8 @@ static BOOL on_monitored_desktop(rdpContext* context, const WINDOW_ORDER_INFO* o
 	PstscClient* client = client_from(context);
 	if (!client || !orderInfo)
 		return FALSE;
+	if (client->cb.desktopMonitored)
+		client->cb.desktopMonitored(client->cb.user, true);
 
 	/* The server finished describing its windows: now launch the requested program. */
 	if ((orderInfo->fieldFlags & WINDOW_ORDER_FIELD_DESKTOP_ARC_COMPLETED) && client->rail &&
@@ -529,8 +531,11 @@ static BOOL on_monitored_desktop(rdpContext* context, const WINDOW_ORDER_INFO* o
 
 static BOOL on_non_monitored_desktop(rdpContext* context, const WINDOW_ORDER_INFO* orderInfo)
 {
-	(void)context;
 	(void)orderInfo;
+	PstscClient* client = client_from(context);
+	fprintf(stderr, "[pstsc] Windows switched to a separate desktop (UAC prompt or lock screen)\n");
+	if (client && client->cb.desktopMonitored)
+		client->cb.desktopMonitored(client->cb.user, false);
 	return TRUE;
 }
 

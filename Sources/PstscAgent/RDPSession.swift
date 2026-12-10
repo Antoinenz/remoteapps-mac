@@ -331,6 +331,10 @@ final class RDPSession {
     /// negative when a display sits left of or above the primary one.
     private var inputOrigin: CGPoint = .zero
 
+    /// False while Windows shows a desktop RemoteApp can't follow (UAC's secure desktop).
+    private(set) var desktopMonitored = true
+    var onDesktopMonitoredChanged: ((Bool) -> Void)?
+
     deinit { disconnect() }
 
     func connect(_ options: Options) -> Bool {
@@ -430,6 +434,14 @@ final class RDPSession {
                                   hotSpot: NSPoint(x: CGFloat(hotX) / scale, y: CGFloat(hotY) / scale))
             }
             DispatchQueue.main.async { RemoteCursorStore.shared.update(cursor) }
+        }
+        callbacks.desktopMonitored = { user, monitored in
+            let session = RDPSession.from(user)
+            DispatchQueue.main.async {
+                guard session.desktopMonitored != monitored else { return }
+                session.desktopMonitored = monitored
+                session.onDesktopMonitoredChanged?(monitored)
+            }
         }
         callbacks.clipboardText = { user, text, length in
             guard let text, length > 0 else { return }

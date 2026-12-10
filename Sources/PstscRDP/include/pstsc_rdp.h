@@ -88,6 +88,9 @@ typedef struct
 	/* Text copied on the remote PC (UTF-16, no trailing NUL). Only fires when the remote
 	 * clipboard changes, and only for CF_UNICODETEXT. */
 	void (*clipboardText)(void* user, const uint16_t* text, uint32_t length);
+	/* false: Windows switched to a desktop RemoteApp can't follow (the UAC prompt's secure
+	 * desktop, the lock screen); its pixels arrive in the desktop framebuffer until true. */
+	void (*desktopMonitored)(void* user, bool monitored);
 } PstscCallbacks;
 
 /* One local display, in Windows screen coordinates: primary at (0, 0), others relative to it. */

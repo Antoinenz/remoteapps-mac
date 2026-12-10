@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private var session: RDPSession?
     private var windowManager: RemoteWindowManager?
     private var desktopWindow: DesktopWindowController?
+    /// The whole remote screen while Windows shows a UAC prompt or the lock screen.
+    private var secureDesktopWindow: SecureDesktopWindow?
     private var mode: Mode = .apps
     private var ready = false
     /// Kept in memory only, so switching modes can reconnect without asking again.
@@ -632,6 +634,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
 
         let session = RDPSession()
         session.delegate = self
+        secureDesktopWindow?.dismiss()
+        secureDesktopWindow = nil
+        session.onDesktopMonitoredChanged = { [weak self, weak session] monitored in
+            guard let self, let session, session === self.session, self.mode == .apps else { return }
+            if monitored {
+                self.secureDesktopWindow?.dismiss()
+            } else {
+                let window = self.secureDesktopWindow ?? SecureDesktopWindow(session: session)
+                self.secureDesktopWindow = window
+                window.present()
+            }
+        }
         self.session = session
 
         var options: RDPSession.Options
@@ -736,6 +750,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     }
 
     private func tearDownSession() {
+        secureDesktopWindow?.dismiss()
+        secureDesktopWindow = nil
         ClipboardBridge.shared.stop()
         stopConnectProgress()
         let old = session
@@ -941,6 +957,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         if mode == .desktop {
             desktopWindow?.refresh()
         } else {
+            if let secure = secureDesktopWindow, secure.isVisible, !rect.isNull { secure.refresh() }
             windowManager?.refresh(rect, windowIds: windowIds)
         }
     }
