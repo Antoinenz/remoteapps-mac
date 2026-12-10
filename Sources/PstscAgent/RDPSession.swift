@@ -488,6 +488,7 @@ final class RDPSession {
         inputOrigin = options.monitors.count > 1
             ? CGPoint(x: options.monitors.map(\.minX).min()!, y: options.monitors.map(\.minY).min()!)
             : .zero
+        FileHandle.standardError.write(Data("[pstsc] desktop \(Int(options.desktopSize.width))x\(Int(options.desktopSize.height)) at \(options.displayScale)x, displays: \(options.monitors.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" }.joined(separator: "; "))\n".utf8))
         let started = monitors.withUnsafeBufferPointer { buffer -> Bool in
             opts.monitors = buffer.baseAddress
             opts.monitorCount = UInt32(buffer.count)

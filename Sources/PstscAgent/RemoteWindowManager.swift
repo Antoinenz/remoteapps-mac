@@ -174,10 +174,17 @@ final class RemoteWindowManager: NSObject, NSWindowDelegate {
     /// side gets the button-up that ends its move loop and the window's new frame.
     func beginLocalMoveSize(windowId: UInt32, type: UInt16) {
         guard let window = windows[windowId], window.isVisible, (1...9).contains(type),
-              window.info.showState != 3, // maximized: Windows restores it while dragging, leave that to it
               NSEvent.pressedMouseButtons & 1 != 0 else { return }
-        let info = window.info
+        let maximized = window.info.showState == RemoteWindowInfo.showMaximized
+        // Only a move restores a maximized window; resizing one goes through beginLocalResize.
+        guard !maximized || type == 9 else { return }
+        if maximized {
+            window.beginRestoringDrag()
+            session.command(windowId: windowId, RDPSession.commandRestore)
+        }
         let visible = window.trackLocalMoveSize(type: type)
+        // Read after the drag: a restored window has different (non-maximized) borders.
+        let info = window.info
 
         let mouse = RemoteAppWindow.desktopPoint(forScreenPoint: NSEvent.mouseLocation)
         session.mouseButton(PSTSC_MOUSE_LEFT, down: false, at: mouse)
@@ -190,6 +197,10 @@ final class RemoteWindowManager: NSObject, NSWindowDelegate {
         let whole = CGRect(x: visible.minX - left, y: visible.minY - top,
                            width: visible.width + left + right, height: visible.height + top + bottom)
         session.moveWindow(windowId, to: whole)
+        // Dropped at the top of a screen: Windows maximizes on the display the window is on.
+        if window.dragEndedInSnap {
+            session.command(windowId: windowId, RDPSession.commandMaximize)
+        }
     }
 
     /// Brings all of one program's open windows forward, like clicking an app in the Mac Dock.

@@ -1412,6 +1412,10 @@ bool pstsc_client_start(PstscClient* client, const PstscConnectOptions* options)
 			monitors[i].height = (INT32)m->height;
 			monitors[i].is_primary = m->primary;
 			monitors[i].orig_screen = i;
+			/* Same scale on every display (the session has one); without it Windows treats the
+			 * other displays as 100% and resizes windows that cross onto them. */
+			monitors[i].attributes.desktopScaleFactor = 100 * (options->displayScale > 1 ? options->displayScale : 1);
+			monitors[i].attributes.deviceScaleFactor = 100;
 		}
 		ok = ok && freerdp_settings_set_monitor_def_array_sorted(context->settings, monitors,
 		                                                         options->monitorCount);

@@ -33,6 +33,14 @@ final class RemoteAppWindow: NSWindow {
     private static var resizeLatency: CFTimeInterval = 0
     /// Frame we reported after a local move; older server updates arriving meanwhile are ignored.
     private var reportedFrame: (frame: CGRect, until: Date)?
+    /// Where a drag started (window frame and mouse); moved when the window changes size mid-drag.
+    private var dragStart = NSRect.zero
+    private var dragStartMouse = NSPoint.zero
+    /// A maximized window being dragged: Windows restores it, and the restored size is adopted
+    /// under the mouse as soon as it arrives.
+    private var restoringForDrag = false
+    /// The last drag ended with the mouse at the top of a screen: maximize there, like Windows.
+    private(set) var dragEndedInSnap = false
     /// The user finished dragging or resizing this window on the Mac.
     var onFrameCommitted: ((RemoteAppWindow) -> Void)?
     /// Where the window was before it was expanded to fill the screen.
@@ -98,13 +106,34 @@ final class RemoteAppWindow: NSWindow {
             sendPendingLiveSize()
             return
         }
-        if isLocallyMoving { return }
+        if isLocallyMoving {
+            if restoringForDrag && info.showState != RemoteWindowInfo.showMaximized {
+                restoringForDrag = false
+                self.info = info
+                // Keep the grab point under the mouse: same share of the width, same distance
+                // from the top.
+                let mouse = NSEvent.mouseLocation
+                let size = Self.macFrame(forDesktopRect: info.frame).size
+                let share = frame.width > 0 ? (mouse.x - frame.minX) / frame.width : 0.5
+                let fromTop = min(frame.maxY - mouse.y, size.height - 8)
+                let restored = NSRect(x: mouse.x - share * size.width, y: mouse.y + fromTop - size.height,
+                                      width: size.width, height: size.height)
+                setFrame(restored, display: true)
+                dragStart = restored
+                dragStartMouse = mouse
+            }
+            return
+        }
         self.info = info
         title = info.title
         level = info.isPopup ? .popUpMenu : (isPinned ? .floating : .normal)
         hasShadow = !info.isLayered && !info.isPopup
         if let reported = reportedFrame {
             if info.frame == reported.frame || Date() > reported.until {
+                if info.frame != reported.frame {
+                    // Shows in Save Diagnostics: Windows put the window somewhere else.
+                    FileHandle.standardError.write(Data("[move] window \(remoteId) moved to \(reported.frame), Windows placed it at \(info.frame)\n".utf8))
+                }
                 reportedFrame = nil
             } else {
                 return // a stale position from before our move report
@@ -121,23 +150,48 @@ final class RemoteAppWindow: NSWindow {
     /// live: called with the visible frame as it changes (live resizing). outline: leave the window
     /// alone and drag an outline instead, applied on release (for slow connections).
     func trackLocalMoveSize(type: UInt16, outline: Bool = false, live: ((CGRect) -> Void)? = nil) -> CGRect {
-        let startMouse = NSEvent.mouseLocation
-        let start = frame
+        dragStartMouse = NSEvent.mouseLocation
+        dragStart = frame
+        dragEndedInSnap = false
         let minimum = NSSize(width: 120, height: 60)
-        let outlineWindow = outline ? ResizeOutlineWindow(frame: start) : nil
+        let outlineWindow = outline ? ResizeOutlineWindow(frame: frame) : nil
         outlineWindow?.orderFront(nil)
+        var snapPreview: ResizeOutlineWindow?
         isLocallyMoving = true
-        var current = start
+        var current = frame
         trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: NSEvent.foreverDuration,
                     mode: .eventTracking) { event, stop in
             guard let event else { return }
-            let dx = NSEvent.mouseLocation.x - startMouse.x
-            let dy = NSEvent.mouseLocation.y - startMouse.y
+            let mouse = NSEvent.mouseLocation
+            let start = self.dragStart
+            let dx = mouse.x - self.dragStartMouse.x
+            let dy = mouse.y - self.dragStartMouse.y
             var f = start
             switch type {
             case 9:
                 f.origin.x += dx
                 f.origin.y += dy
+                // Mouse at the top edge of a screen: preview maximizing there, like Windows.
+                // The menu bar strip counts, and the top edge of a screen with nothing above it;
+                // a top edge shared with another display is just the way across.
+                let snapScreen = NSScreen.screens.first { screen in
+                    let f = screen.frame
+                    guard mouse.x >= f.minX, mouse.x < f.maxX, mouse.y <= f.maxY + 1 else { return false }
+                    let hasMenuBar = screen.visibleFrame.maxY < f.maxY - 1
+                    if hasMenuBar && mouse.y >= screen.visibleFrame.maxY { return true }
+                    let above = NSPoint(x: mouse.x, y: f.maxY + 2)
+                    return mouse.y >= f.maxY - 4 && !NSScreen.screens.contains { $0.frame.contains(above) }
+                }
+                if let snapScreen, !self.info.isPopup {
+                    let preview = snapPreview ?? ResizeOutlineWindow(frame: snapScreen.visibleFrame)
+                    preview.setFrame(snapScreen.visibleFrame, display: true)
+                    preview.orderFront(nil)
+                    snapPreview = preview
+                    self.dragEndedInSnap = true
+                } else {
+                    snapPreview?.orderOut(nil)
+                    self.dragEndedInSnap = false
+                }
             default:
                 // Windows edges; Mac y grows upward, so "top" is maxY.
                 if [1, 4, 7].contains(type) { f.origin.x = min(start.minX + dx, start.maxX - minimum.width); f.size.width = start.maxX - f.origin.x }
@@ -157,13 +211,21 @@ final class RemoteAppWindow: NSWindow {
             }
             if event.type == .leftMouseUp { stop.pointee = true }
         }
+        snapPreview?.orderOut(nil)
         outlineWindow?.orderOut(nil)
         if outline { setFrame(current, display: false) }
         isLocallyMoving = false
+        restoringForDrag = false
         let desktop = Self.desktopRect(forMacFrame: frame)
         reportedFrame = (desktop, Date().addingTimeInterval(1.5))
         onFrameCommitted?(self)
         return desktop
+    }
+
+    /// Drags a window that is maximized in Windows: it is restored first (as on Windows) and its
+    /// restored size is put under the mouse when the server reports it.
+    func beginRestoringDrag() {
+        restoringForDrag = true
     }
 
     /// The whole window (Windows' invisible resize borders included) for a visible frame, using
