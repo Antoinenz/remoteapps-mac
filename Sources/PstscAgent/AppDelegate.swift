@@ -21,7 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     /// App chosen while in desktop mode; launched once the RemoteApp connection is ready.
     private var pendingLaunch: RemoteApp?
     /// Save the password in the Keychain once it is proven right (first time the session is ready).
-    private var rememberOnSuccess = false
+    /// What to do with the password once this connection works (nil: keep things as they are).
+    private var optionsOnSuccess: ConnectOptions?
     /// Whether these credentials ever got a working session; only then do we reconnect on our own.
     private var hasBeenReady = false
     /// Consecutive connections that logged off before the RemoteApp session ever became ready.
@@ -85,14 +86,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         LauncherController.migrateLegacyFolder()
         UserDefaults.standard.register(defaults: [Pref.shareHome: true, Pref.shareClipboard: true])
         buildMenus()
-        connectWindow.onConnect = { [weak self] credentials, remember in
+        connectWindow.onConnect = { [weak self] credentials, options in
             guard let self else { return }
             self.credentials = credentials
-            self.rememberOnSuccess = remember
+            self.optionsOnSuccess = options
             self.hasBeenReady = false
             self.earlyLogoffs = 0
-            if !remember {
-                CredentialStore.forget(host: credentials.host, user: credentials.username)
+            if !options.rememberPassword {
+                CredentialStore.deletePassword(host: credentials.host, user: credentials.username)
+                CredentialStore.setAutoConnect(false, host: credentials.host, user: credentials.username)
             }
             self.updateToggleItems()
             self.connect(mode: .apps)
@@ -699,7 +701,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         updateModeMenuTitle()
         if !session.connect(options) {
             tearDownSession()
-            connectWindow.setBusy(false, status: L("Couldn't set up the connection. Check the address format."))
+            connectWindow.showProblem(L("Couldn't set up the connection. Check the address format."), remedies: [])
             connectWindow.showWindow(nil)
         }
     }
@@ -804,9 +806,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         ClipboardBridge.shared.start()
         readyAt = Date()
         stopReconnecting()
-        if rememberOnSuccess, let credentials {
-            CredentialStore.remember(credentials)
-            rememberOnSuccess = false
+        if let options = optionsOnSuccess, let credentials {
+            if options.rememberPassword, CredentialStore.savePassword(credentials) {
+                if options.autoConnect {
+                    CredentialStore.setAutoConnect(true, host: credentials.host, user: credentials.username)
+                }
+            }
+            if !options.autoConnect {
+                CredentialStore.setAutoConnect(false, host: credentials.host, user: credentials.username)
+            }
+            optionsOnSuccess = nil
             updateToggleItems()
         }
         catalog.watchForExport()
@@ -889,15 +898,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
             scheduleReconnect()
             return
         case .credentials:
+            // A wrong saved password must not be tried again at every launch.
             if let credentials {
-                CredentialStore.forget(host: credentials.host, user: credentials.username)
+                CredentialStore.deletePassword(host: credentials.host, user: credentials.username)
             }
             credentials = nil
             updateToggleItems()
-            connectWindow.setBusy(false, status: L("Check the password or account.") + (message.map { " (\($0))" } ?? ""))
+            connectWindow.showProblem(L("Check the password or account.") + (message.map { " (\($0))" } ?? ""),
+                                      remedies: [.editPassword])
         default:
             // Say what kind of disconnect it was and what to do next, not just "disconnected".
-            connectWindow.setBusy(false, status: DropExplanation.text(for: reason))
+            connectWindow.showProblem(DropExplanation.text(for: reason), remedies: credentials == nil ? [] : [.tryAgain])
         }
         stopReconnecting()
         pendingLaunch = nil
@@ -962,7 +973,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
         // program failing is usually a bad path. Code 3 = not in the allow list.
         if isHelper {
             tearDownSession()
-            connectWindow.setBusy(false, status: L("This remote PC isn't set up for remoteapps yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again."))
+            connectWindow.showProblem(L("This remote PC isn't set up for remoteapps yet. Run enable-remoteapp.reg from the repository on the remote PC, restart it, then connect again."), remedies: [.tryAgain])
             connectWindow.showWindow(nil)
             NSApp.activate()
             return
@@ -1061,7 +1072,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     private func updateToggleItems() {
         shareHomeItem?.state = UserDefaults.standard.bool(forKey: Pref.shareHome) ? .on : .off
         shareClipboardItem?.state = UserDefaults.standard.bool(forKey: Pref.shareClipboard) ? .on : .off
-        autoConnectItem?.state = UserDefaults.standard.bool(forKey: "autoConnect") ? .on : .off
+        autoConnectItem?.state = CredentialStore.autoConnectTarget != nil ? .on : .off
         loginItemItem?.state = LoginItem.isEnabled ? .on : .off
     }
 
@@ -1076,11 +1087,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, RDPSessionDelegate, NS
     }
 
     @objc private func toggleAutoConnect() {
-        if UserDefaults.standard.bool(forKey: "autoConnect") {
-            let defaults = UserDefaults.standard
-            CredentialStore.forget(host: defaults.string(forKey: "host") ?? "", user: defaults.string(forKey: "username") ?? "")
-        } else if let credentials, hasBeenReady {
-            CredentialStore.remember(credentials)
+        // Turning it off keeps the saved password; only connecting at launch stops.
+        if let target = CredentialStore.autoConnectTarget {
+            CredentialStore.setAutoConnect(false, host: target.host, user: target.user)
+        } else if let credentials, hasBeenReady, CredentialStore.savePassword(credentials) {
+            CredentialStore.setAutoConnect(true, host: credentials.host, user: credentials.username)
         } else {
             showConnectWindow()
         }

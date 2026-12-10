@@ -93,6 +93,50 @@
         }
       }
     },
+    "Add PC": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCを追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 추가"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加电脑"
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドレス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주소"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地址"
+          }
+        }
+      }
+    },
     "After Start Connecting, press Find on Network in the connect window; it scans the local network for PCs with port 3389 open.": {
       "extractionState": "manual",
       "localizations": {
@@ -599,29 +643,6 @@
         }
       }
     },
-    "Connect in Desktop Mode": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "デスクトップモードで接続"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "데스크톱 모드로 접속"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "以桌面模式连接"
-          }
-        }
-      }
-    },
     "Connect to Another PC…": {
       "extractionState": "manual",
       "localizations": {
@@ -664,6 +685,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接到远程电脑…"
+          }
+        }
+      }
+    },
+    "Connect to a PC": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCに接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC에 연결"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接到电脑"
+          }
+        }
+      }
+    },
+    "Connect when remoteapps opens": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remoteapps の起動時に接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remoteapps를 열 때 연결"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 remoteapps 时自动连接"
           }
         }
       }
@@ -1312,6 +1377,28 @@
         }
       }
     },
+    "Edit Password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを編集"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "암호 편집"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑密码"
+          }
+        }
+      }
+    },
     "Enter that Windows PC's address and press Test. This only checks whether port 3389 is open; it does not sign in.": {
       "extractionState": "manual",
       "localizations": {
@@ -1335,25 +1422,24 @@
         }
       }
     },
-    "Enter the address, user and password.": {
-      "extractionState": "manual",
+    "Enter the PC's address.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アドレス、ユーザー、パスワードをすべて入力してください。"
+            "value": "PCのアドレスを入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "주소, 사용자, 비밀번호를 모두 입력하세요."
+            "value": "PC 주소를 입력하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写地址、用户名和密码。"
+            "value": "请输入电脑的地址。"
           }
         }
       }
@@ -1377,6 +1463,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入远程电脑上程序可执行文件的完整路径。"
+          }
+        }
+      }
+    },
+    "Enter the password.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "암호를 입력하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入密码。"
+          }
+        }
+      }
+    },
+    "Enter the user name.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ユーザ名を入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 이름을 입력하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入用户名。"
           }
         }
       }
@@ -1427,29 +1557,6 @@
         }
       }
     },
-    "Found %d": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d台見つかりました"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d대 발견"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找到 %d 台"
-          }
-        }
-      }
-    },
     "Getting app icons… %d%% (%d/%d)": {
       "extractionState": "manual",
       "localizations": {
@@ -1492,6 +1599,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在从远程电脑获取应用列表… %d%%"
+          }
+        }
+      }
+    },
+    "Its saved password is deleted from the Keychain too.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存されたパスワードもキーチェーンから削除されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 암호도 키체인에서 삭제됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存的密码也会从钥匙串中删除。"
           }
         }
       }
@@ -1561,6 +1690,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "稍后"
+          }
+        }
+      }
+    },
+    "Look for Windows PCs on this network and on Tailscale": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワークと Tailscale 上の Windows PC を探します"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크와 Tailscale에서 Windows PC를 찾습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此网络和 Tailscale 上查找 Windows 电脑"
           }
         }
       }
@@ -1703,6 +1854,28 @@
         }
       }
     },
+    "New PC": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいPC"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 PC"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新电脑"
+          }
+        }
+      }
+    },
     "Next Remote Window (⌥`)": {
       "extractionState": "manual",
       "localizations": {
@@ -1749,29 +1922,6 @@
         }
       }
     },
-    "No PC with port 3389 responded.": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ポート3389が開いているPCが見つかりませんでした。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3389 포트를 여는 PC를 찾지 못했습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有找到开放 3389 端口的电脑。"
-          }
-        }
-      }
-    },
     "No apps are running now.": {
       "extractionState": "manual",
       "localizations": {
@@ -1791,6 +1941,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "现在没有正在运行的应用。"
+          }
+        }
+      }
+    },
+    "No other PCs found": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのPCは見つかりませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 PC를 찾지 못했습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到其他电脑"
           }
         }
       }
@@ -1860,29 +2032,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有找到「%@」的结果"
-          }
-        }
-      }
-    },
-    "No saved PCs": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存したPCはありません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장된 PC 없음"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有已保存的电脑"
           }
         }
       }
@@ -2163,6 +2312,50 @@
         }
       }
     },
+    "Opens at launch": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起動時に接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 시 연결"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动时连接"
+          }
+        }
+      }
+    },
+    "Optional": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택 사항"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选"
+          }
+        }
+      }
+    },
     "Password": {
       "extractionState": "manual",
       "localizations": {
@@ -2439,6 +2632,28 @@
         }
       }
     },
+    "Remember password": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードを記憶"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "암호 기억하기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记住密码"
+          }
+        }
+      }
+    },
     "Remote PC Resource Usage": {
       "extractionState": "manual",
       "localizations": {
@@ -2481,29 +2696,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "远程电脑资源占用…"
-          }
-        }
-      }
-    },
-    "Remote PC address": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リモート PC のアドレス"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원격 PC 주소"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "远程电脑地址"
           }
         }
       }
@@ -2577,25 +2769,68 @@
         }
       }
     },
-    "Remove %@ from the list": {
-      "extractionState": "manual",
+    "Remove": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "リストから %@ を削除"
+            "value": "削除"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "목록에서 %@ 제거"
+            "value": "제거"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从列表移除 %@"
+            "value": "移除"
+          }
+        }
+      }
+    },
+    "Remove PC": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PCを削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC 제거"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除电脑"
+          }
+        }
+      }
+    },
+    "Remove “%@”?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」を削除しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”을(를) 제거하시겠습니까?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除“%@”吗？"
           }
         }
       }
@@ -2619,6 +2854,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "报告问题…"
+          }
+        }
+      }
+    },
+    "Required": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "필수"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必填"
           }
         }
       }
@@ -2945,29 +3202,6 @@
         }
       }
     },
-    "Save the password in the Keychain and connect automatically next time": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "パスワードをキーチェーンに保存し、次回から自動接続"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "비밀번호를 키체인에 저장하고 다음부터 자동 연결"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把密码保存到钥匙串，下次自动连接"
-          }
-        }
-      }
-    },
     "Save your work on the remote screen, then choose Start → Sign out. remoteapps reconnects in app mode once you're signed out.": {
       "extractionState": "manual",
       "localizations": {
@@ -2991,25 +3225,24 @@
         }
       }
     },
-    "Saved PCs": {
-      "extractionState": "manual",
+    "Saved in Keychain": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存したPC"
+            "value": "キーチェーンに保存済み"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "저장된 PC"
+            "value": "키체인에 저장됨"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的电脑"
+            "value": "已存储在钥匙串中"
           }
         }
       }
@@ -3773,6 +4006,28 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
     "Turn on RemoteApp on that Windows PC": {
       "extractionState": "manual",
       "localizations": {
@@ -3838,6 +4093,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "从「开始」取消固定"
+          }
+        }
+      }
+    },
+    "Use Desktop Mode": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デスクトップモードを使用"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱 모드 사용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用桌面模式"
           }
         }
       }
@@ -4183,29 +4460,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "remoteapps 会把远程电脑上的现有会话显示出来。保存好工作后选择「开始 → 注销」，remoteapps 会重新以应用窗口模式连接。注销会关闭该会话里的所有程序。"
-          }
-        }
-      }
-    },
-    "remoteapps — Connect to Remote PC": {
-      "extractionState": "manual",
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "remoteapps — リモート PC に接続"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "remoteapps — 원격 PC 연결"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "remoteapps — 连接到远程电脑"
           }
         }
       }

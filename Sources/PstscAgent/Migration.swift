@@ -10,6 +10,7 @@ enum Migration {
     static func run() {
         migrateDefaults()
         migrateSupportFolder()
+        SavedPCStore.migrate()
     }
 
     /// Settings lived in the com.pstsc.agent defaults domain (saved PCs, window layouts, options).
