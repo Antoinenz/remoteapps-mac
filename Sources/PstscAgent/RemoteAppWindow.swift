@@ -21,6 +21,11 @@ final class RemoteAppWindow: NSWindow {
     /// During a live resize the server's new sizes are taken in (so the content follows), but its
     /// positions are not (the Mac frame is what the user is dragging).
     private var isLiveResizing = false
+    private var liveLastSent = CGRect.null
+    private var livePending: CGRect?
+    private var liveTimer: DispatchWorkItem?
+    private var liveReplies = 0
+    private var liveReplyTotal: CFTimeInterval = 0
     /// When the last live size went out, and whether the server has answered it yet.
     private var liveSentAt: CFTimeInterval = 0
     private var liveAwaitingReply = false
@@ -84,8 +89,13 @@ final class RemoteAppWindow: NSWindow {
                 liveAwaitingReply = false
                 let latency = CACurrentMediaTime() - liveSentAt
                 Self.resizeLatency = Self.resizeLatency == 0 ? latency : Self.resizeLatency * 0.7 + latency * 0.3
+                liveReplies += 1
+                liveReplyTotal += latency
             }
             self.info = info
+            // A size the drag reached while the server was busy goes out now, so the window
+            // catches up even when the mouse has stopped moving.
+            sendPendingLiveSize()
             return
         }
         if isLocallyMoving { return }
@@ -182,29 +192,57 @@ final class RemoteAppWindow: NSWindow {
             if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
             isLiveResizing = true
             liveAwaitingReply = false
-            var lastSent = CGRect.null
+            liveLastSent = .null
+            livePending = nil
+            liveReplies = 0
+            liveReplyTotal = 0
             let visible = trackLocalMoveSize(type: type) { [weak self] visible in
                 guard let self else { return }
-                let now = CACurrentMediaTime()
-                // About 30 updates a second at most, and not while the server is still busy with
-                // the previous one (unless it has gone quiet), so slow links don't pile up work.
-                guard now - self.liveSentAt >= 1.0 / 30,
-                      !self.liveAwaitingReply || now - self.liveSentAt > 0.5 else { return }
-                let whole = Self.wholeRect(forVisible: visible, info: info)
-                guard whole != lastSent else { return }
-                lastSent = whole
-                self.liveSentAt = now
-                self.liveAwaitingReply = true
-                self.session.moveWindow(self.remoteId, to: whole)
+                self.livePending = Self.wholeRect(forVisible: visible, info: info)
+                self.sendPendingLiveSize()
             }
             isLiveResizing = false
+            livePending = nil
+            liveTimer?.cancel()
+            liveTimer = nil
             session.moveWindow(remoteId, to: Self.wholeRect(forVisible: visible, info: info))
+            if liveReplies > 0 {
+                FileHandle.standardError.write(Data(String(format: "[resize] %d live steps, server answered in %.0f ms on average\n",
+                                                           liveReplies, liveReplyTotal / Double(liveReplies) * 1000).utf8))
+            }
         } else {
             let visible = trackLocalMoveSize(type: type, outline: true)
             if wasMaximized { session.command(windowId: remoteId, RDPSession.commandRestore) }
             liveSentAt = CACurrentMediaTime()
             session.moveWindow(remoteId, to: Self.wholeRect(forVisible: visible, info: info))
         }
+    }
+
+    /// Sends the latest size of a live resize: about 60 a second at most, and not while the
+    /// server is still busy with the previous one (unless it has gone quiet), so slow links
+    /// don't pile up work. A size held back is sent by a timer or when the server answers.
+    private func sendPendingLiveSize() {
+        guard isLiveResizing, let whole = livePending else { return }
+        guard whole != liveLastSent else { livePending = nil; return }
+        let now = CACurrentMediaTime()
+        let wait = max(1.0 / 60 - (now - liveSentAt), liveAwaitingReply ? 0.5 - (now - liveSentAt) : 0)
+        if wait > 0 {
+            if liveTimer == nil {
+                let work = DispatchWorkItem { [weak self] in
+                    self?.liveTimer = nil
+                    self?.sendPendingLiveSize()
+                }
+                liveTimer = work
+                // The main queue also runs during the drag's event-tracking loop.
+                DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+            }
+            return
+        }
+        livePending = nil
+        liveLastSent = whole
+        liveSentAt = now
+        liveAwaitingReply = true
+        session.moveWindow(remoteId, to: whole)
     }
 
     /// Uses the window's own GFX surface when the server sends one, else the shared desktop framebuffer.
